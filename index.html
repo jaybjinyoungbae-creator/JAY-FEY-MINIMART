@@ -416,6 +416,10 @@
   };
   firebase.initializeApp(firebaseConfig);
   var db = firebase.firestore();
+  // เก็บคิวข้อมูลไว้ในเครื่อง ถ้าเน็ตหลุดตอนขายของ ข้อมูลจะถูกส่งขึ้นอัตโนมัติเมื่อเน็ตกลับมา
+  db.enablePersistence({ synchronizeTabs: true }).catch(function (err) {
+    console.warn("ปิดแคชออฟไลน์ของ Firestore:", err && err.code);
+  });
 
   // ทดสอบการเชื่อมต่อ: เขียนเอกสารทดสอบลง Firestore แล้วโชว์ผลบนหน้าจอ
   function setFbStatus(text, bg, color) {
@@ -685,7 +689,7 @@
     if (!product) return;
     var delta = activeAdjust.type === "in" ? amt : -amt;
     product.qty = Math.max(0, product.qty + delta);
-    state.history.unshift({
+    addHistory({
       id: uid(), kind: "stock", productId: product.id, productName: product.name,
       type: activeAdjust.type, qty: amt, note: (noteInput.value || "").trim(), ts: Date.now(),
     });
@@ -761,7 +765,7 @@
     if (pendingProductImage) product.image = pendingProductImage;
     state.products.push(product);
     if (product.qty > 0) {
-      state.history.unshift({
+      addHistory({
         id: uid(), kind: "stock", productId: product.id, productName: product.name,
         type: "in", qty: product.qty, note: "สต็อกเริ่มต้น", ts: Date.now(),
       });
@@ -948,7 +952,7 @@
       var product = state.products.find(function (p) { return p.id === item.productId; });
       if (product) {
         product.qty = Math.max(0, product.qty - item.qty);
-        state.history.unshift({
+        addHistory({
           id: uid(), kind: "sale-item", productId: product.id, productName: product.name,
           type: "out", qty: item.qty, note: "ขายสินค้า", ts: ts,
         });
@@ -956,7 +960,7 @@
         if (product.qty <= product.low) lowStockProducts.push(product);
       }
     });
-    state.sales.unshift({ id: uid(), ts: ts, items: items, total: total, cost: totalCost, profit: total - totalCost, method: method || "cash" });
+    addSale({ id: uid(), ts: ts, items: items, total: total, cost: totalCost, profit: total - totalCost, method: method || "cash" });
     cart = [];
     document.getElementById("cashReceived").value = "";
     payMethod = "cash";
@@ -1132,7 +1136,7 @@
     var amount = Number(document.getElementById("eAmount").value);
     if (!amount || amount <= 0) return;
     var note = document.getElementById("eNote").value.trim();
-    state.expenses.unshift({ id: uid(), amount: amount, note: note, ts: Date.now() });
+    addExpense({ id: uid(), amount: amount, note: note, ts: Date.now() });
     document.getElementById("eAmount").value = "";
     document.getElementById("eNote").value = "";
     document.getElementById("expenseForm").classList.add("hidden");
@@ -1638,12 +1642,12 @@
       return { productId: it.productId, name: it.name, qty: it.qty, price: it.price, cost: product ? product.cost : 0 };
     });
     var totalCost = items.reduce(function (sum, it) { return sum + it.cost * it.qty; }, 0);
-    state.sales.unshift({
+    addSale({
       id: uid(), ts: ts, items: items, total: order.total, cost: totalCost,
       profit: order.total - totalCost, method: order.paymentMethod === "qr" ? "promptpay" : "cash",
       note: "ออเดอร์ออนไลน์ - ห้อง " + order.room
     });
-    state.history.unshift({
+    addHistory({
       id: uid(), kind: "sale-item", productId: null, productName: "ออเดอร์ออนไลน์ ห้อง " + order.room,
       type: "out", qty: items.reduce(function (s, i) { return s + i.qty; }, 0), note: "ส่งของเสร็จ", ts: ts,
     });
@@ -1712,6 +1716,7 @@
 
   function initProductsSync() {
     db.collection("products").onSnapshot(function (snapshot) {
+      if (snapshot.empty && snapshot.metadata.fromCache) return; // ยังไม่ได้ข้อมูลจริงจากเซิร์ฟเวอร์ ห้ามเขียนทับของในเครื่อง
       // ครั้งแรก: ถ้า Firestore ยังว่างแต่เครื่องนี้มีสินค้าอยู่ใน localStorage (ของเดิมก่อนมี Firebase)
       // ให้อัปโหลดขึ้นไปครั้งเดียว เพื่อให้เครื่องอื่นเห็นสินค้าชุดเดิม
       if (snapshot.empty && !productsMigrated && state.products.length > 0) {
@@ -1736,13 +1741,94 @@
     });
   }
 
+  /* ---------------- Firestore sync: ยอดขาย / รายจ่าย / ประวัติ (ใช้ร่วมกันทุกเครื่อง) ---------------- */
+
+  function syncRecord(collName, rec) {
+    // JSON round-trip ตัดค่า undefined ออก เพราะ Firestore ไม่รับ
+    var clean = JSON.parse(JSON.stringify(rec));
+    db.collection(collName).doc(rec.id).set(clean).catch(function (err) {
+      console.error("sync " + collName + " ล้มเหลว:", err);
+    });
+  }
+  function addSale(rec) { state.sales.unshift(rec); syncRecord("sales", rec); }
+  function addExpense(rec) { state.expenses.unshift(rec); syncRecord("expenses", rec); }
+  function addHistory(rec) { state.history.unshift(rec); syncRecord("history", rec); }
+
+  // ครั้งเดียวต่อเครื่อง: อัปโหลดยอดขาย/รายจ่าย/ประวัติเดิมที่เก็บอยู่ในเครื่องนี้ขึ้น Firestore
+  // ใช้ id เดิมของแต่ละรายการ จึงไม่ซ้ำ และของจากมือถือกับไอแพดจะถูกรวมกัน
+  function migrateLocalLogs() {
+    var flagKey = "pos-logs-migrated-v1";
+    try { if (window.localStorage.getItem(flagKey)) return; } catch (e) {}
+    var ops = [];
+    state.sales.forEach(function (r) { if (r && r.id) ops.push(["sales", r]); });
+    state.expenses.forEach(function (r) { if (r && r.id) ops.push(["expenses", r]); });
+    state.history.forEach(function (r) { if (r && r.id) ops.push(["history", r]); });
+    function markDone() { try { window.localStorage.setItem(flagKey, "1"); } catch (e) {} }
+    if (ops.length === 0) { markDone(); return; }
+    var chunks = [];
+    for (var i = 0; i < ops.length; i += 400) chunks.push(ops.slice(i, i + 400));
+    Promise.all(chunks.map(function (chunk) {
+      var batch = db.batch();
+      chunk.forEach(function (op) {
+        batch.set(db.collection(op[0]).doc(op[1].id), JSON.parse(JSON.stringify(op[1])));
+      });
+      return batch.commit();
+    })).then(markDone).catch(function (err) {
+      console.error("ย้ายข้อมูลเดิมขึ้น Firestore ล้มเหลว (จะลองใหม่รอบหน้า):", err);
+    });
+  }
+
+  function listenLog(collName, key, limitN) {
+    var q = db.collection(collName);
+    if (limitN) q = q.orderBy("ts", "desc").limit(limitN);
+    q.onSnapshot(function (snapshot) {
+      if (snapshot.empty && snapshot.metadata.fromCache && state[key].length > 0) return;
+      var arr = [];
+      snapshot.forEach(function (doc) { arr.push(doc.data()); });
+      arr.sort(function (a, b) { return b.ts - a.ts; });
+      state[key] = arr;
+      saveState();
+      renderAll();
+    }, function (err) {
+      console.error("เชื่อม " + collName + " แบบ real-time ล้มเหลว:", err);
+    });
+  }
+
+  function initLogSync() {
+    migrateLocalLogs();
+    listenLog("sales", "sales");
+    listenLog("expenses", "expenses");
+    listenLog("history", "history", 500);
+  }
+
+  // ตั้งค่าร้าน (ชื่อร้าน / พร้อมเพย์): อ่านจาก Firestore เป็นหลัก ไม่เขียนทับตอนเปิดแอป
+  function initSettingsSync() {
+    db.collection("settings").doc("shop").onSnapshot(function (doc) {
+      if (doc.metadata.hasPendingWrites) return; // เสียงสะท้อนจากสิ่งที่เครื่องนี้เพิ่งพิมพ์เอง
+      if (!doc.exists) {
+        if (!doc.metadata.fromCache) syncShopSettings(); // ครั้งแรกสุดของร้าน: ใช้ค่าจากเครื่องนี้เป็นต้นฉบับ
+        return;
+      }
+      var d = doc.data();
+      if (d.shopName) state.shopName = d.shopName;
+      if (d.promptpayId !== undefined) state.promptpayId = d.promptpayId;
+      if (d.merchantName !== undefined) state.merchantName = d.merchantName;
+      var nameInput = document.getElementById("shopNameInput");
+      if (nameInput && document.activeElement !== nameInput) nameInput.value = state.shopName;
+      saveState();
+    }, function (err) {
+      console.error("เชื่อมตั้งค่าร้านแบบ real-time ล้มเหลว:", err);
+    });
+  }
+
   /* ---------------- Init ---------------- */
   loadState();
   document.getElementById("shopNameInput").value = state.shopName;
   renderAll();
   initProductsSync();
   initOrdersSync();
-  syncShopSettings();
+  initLogSync();
+  initSettingsSync();
 
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", function () {

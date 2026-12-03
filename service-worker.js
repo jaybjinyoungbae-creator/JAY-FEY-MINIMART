@@ -1,4 +1,4 @@
-const CACHE_NAME = "pos-stock-v8";
+const CACHE_NAME = "pos-stock-v10";
 const FILES_TO_CACHE = ["./", "./index.html", "./manifest.json", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", (event) => {
@@ -19,13 +19,18 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
+
+  // แคชเฉพาะไฟล์ของแอปเอง กับไลบรารีจาก CDN ที่ใช้
+  // ส่วนการคุยกับ Firebase (firestore.googleapis.com ฯลฯ) ปล่อยผ่าน ไม่แตะ
+  const reqUrl = new URL(event.request.url);
+  const cdnHosts = ["cdnjs.cloudflare.com", "unpkg.com", "www.gstatic.com", "fonts.googleapis.com", "fonts.gstatic.com"];
+  if (reqUrl.origin !== self.location.origin && cdnHosts.indexOf(reqUrl.hostname) === -1) return;
+
   event.respondWith(
     caches.match(event.request).then((cached) => {
       const fetchPromise = fetch(event.request)
         .then((response) => {
-          // Cache same-origin 200 responses AND cross-origin "opaque" responses
-          // (e.g. the barcode scanning library loaded from a CDN), so the app
-          // keeps working offline after at least one successful online visit.
+          // เก็บไฟล์ของแอป (200) และไฟล์ข้ามโดเมนแบบ opaque (เช่นไลบรารีสแกน) ไว้ใช้ตอนออฟไลน์
           if (response && (response.status === 200 || response.type === "opaque")) {
             const clone = response.clone();
             caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));

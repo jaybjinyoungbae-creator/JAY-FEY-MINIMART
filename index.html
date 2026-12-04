@@ -232,6 +232,8 @@
     <div id="categoryChips" style="display:flex; gap:6px; overflow-x:auto; padding:8px 2px; margin-top:2px;"></div>
     <button class="btn-primary" id="toggleAddBtn" style="margin-top:12px;">+ เพิ่มสินค้าใหม่</button>
     <button class="btn-outline" id="scanForStockBtn" style="width:100%; margin-top:8px;">📷 สแกนบาร์โค้ดเพื่อรับเข้า/จ่ายออก</button>
+    <button class="btn-outline" id="importCsvBtn" style="width:100%; margin-top:8px;">📥 นำเข้าสินค้าจากไฟล์ CSV (Excel)</button>
+    <input type="file" id="importCsvInput" accept=".csv,text/csv,text/plain" style="display:none;" />
 
     <div class="card hidden" id="addForm" style="margin-top:8px;">
       <div class="manual-label">ชื่อสินค้า</div>
@@ -239,7 +241,7 @@
       <div class="row-labels"><span>หน่วยนับ</span><span>จำนวนเริ่มต้น</span></div>
       <div class="row">
         <select id="fUnit" class="field">
-          <option>ชิ้น</option><option>ถุง</option><option>ขวด</option><option>กล่อง</option><option>แพ็ค</option><option>กระป๋อง</option><option>ห่อ</option>
+          <option>ชิ้น</option><option>ถุง</option><option>ขวด</option><option>กล่อง</option><option>แพ็ค</option><option>กระป๋อง</option><option>ห่อ</option><option>ถ้วย</option><option>แผง</option><option>ม้วน</option><option>ก้อน</option>
         </select>
         <input id="fQty" type="number" class="field" placeholder="จำนวนเริ่มต้น" />
       </div>
@@ -376,6 +378,15 @@
         <button class="btn-primary" id="manualSearchBtn" style="flex:0 0 auto; width:auto; padding:8px 16px;">ค้นหา</button>
       </div>
     </div>
+  </div>
+</div>
+
+<!-- ===== Import preview dialog ===== -->
+<div class="qr-overlay hidden" id="importOverlay">
+  <div class="qr-card" style="max-width:380px; text-align:left; max-height:85vh; overflow-y:auto;">
+    <div class="section-title" id="importTitle">นำเข้าสินค้า</div>
+    <div id="importBody" style="font-size:14px; line-height:1.6;"></div>
+    <div id="importActions" style="margin-top:12px;"></div>
   </div>
 </div>
 
@@ -521,7 +532,7 @@
     return Object.keys(set).sort();
   }
 
-  var DEFAULT_CATEGORIES = ["เครื่องดื่ม", "ขนม", "อาหารแห้ง", "เครื่องปรุง", "ของใช้ในบ้าน", "นม/ของแช่เย็น", "ของสด"];
+  var DEFAULT_CATEGORIES = ["เครื่องดื่ม", "ขนม", "อาหารแห้ง", "เครื่องปรุง", "ของใช้", "ยาสามัญ", "สุรา"];
   var customCategoryMode = false;
 
   // แสดงหมวดหมู่เป็นปุ่มให้แตะเลือก (หมวดที่ใช้อยู่แล้วจะโผล่มาเอง) ค่าที่เลือกเก็บไว้ในช่อง fCategory เหมือนเดิม
@@ -1466,6 +1477,12 @@
   });
   document.getElementById("saveProductBtn").addEventListener("click", handleAddProduct);
   document.getElementById("scanForStockBtn").addEventListener("click", function () { openScanner("stock"); });
+  document.getElementById("importCsvBtn").addEventListener("click", function () { document.getElementById("importCsvInput").click(); });
+  document.getElementById("importCsvInput").addEventListener("change", function () {
+    var f = this.files && this.files[0];
+    this.value = ""; // ให้เลือกไฟล์เดิมซ้ำได้
+    if (f) handleImportFile(f);
+  });
 
   // Summary tab
   document.getElementById("rangeTodayBtn").addEventListener("click", function () { summaryRange = "today"; renderSummary(); });
@@ -1861,6 +1878,206 @@
     }, function (err) {
       console.error("เชื่อมตั้งค่าร้านแบบ real-time ล้มเหลว:", err);
     });
+  }
+
+  /* ---------------- นำเข้าสินค้าจากไฟล์ CSV (บันทึกจาก Excel เป็น CSV UTF-8) ---------------- */
+
+  function parseCsv(text) {
+    if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1); // ตัด BOM
+    var rows = [], row = [], field = "", inQuotes = false;
+    for (var i = 0; i < text.length; i++) {
+      var ch = text[i];
+      if (inQuotes) {
+        if (ch === '"') {
+          if (text[i + 1] === '"') { field += '"'; i++; } else { inQuotes = false; }
+        } else { field += ch; }
+      } else if (ch === '"') { inQuotes = true; }
+      else if (ch === ",") { row.push(field); field = ""; }
+      else if (ch === "\n" || ch === "\r") {
+        if (ch === "\r" && text[i + 1] === "\n") i++;
+        row.push(field); field = "";
+        if (row.some(function (c) { return c.trim() !== ""; })) rows.push(row);
+        row = [];
+      } else { field += ch; }
+    }
+    row.push(field);
+    if (row.some(function (c) { return c.trim() !== ""; })) rows.push(row);
+    return rows;
+  }
+
+  var CSV_HEADERS = {
+    name: ["ชื่อสินค้า", "ชื่อ", "name"],
+    unit: ["หน่วย", "หน่วยขาย", "unit"],
+    qty: ["จำนวน", "คงเหลือ", "qty"],
+    cost: ["ราคาทุน", "ต้นทุน", "cost"],
+    price: ["ราคาขาย", "ราคา", "price"],
+    category: ["หมวดหมู่", "ประเภท", "category"],
+    barcode: ["บาร์โค้ด", "รหัสบาร์โค้ด", "barcode"],
+    low: ["แจ้งเตือนเมื่อเหลือ", "จุดสั่งซื้อ", "low"]
+  };
+
+  function toNum(v) {
+    var n = Number(String(v == null ? "" : v).replace(/,/g, "").trim());
+    return isFinite(n) ? n : NaN;
+  }
+
+  // คืนค่า { items, errors, missingHeaders } จากข้อความ CSV
+  function readProductsFromCsv(text) {
+    var rows = parseCsv(text);
+    var result = { items: [], errors: [], missingHeaders: [] };
+    if (rows.length < 2) { result.missingHeaders.push("ไฟล์ว่างหรือไม่มีข้อมูลสินค้า"); return result; }
+    var head = rows[0].map(function (h) { return h.trim().toLowerCase(); });
+    var col = {};
+    Object.keys(CSV_HEADERS).forEach(function (key) {
+      col[key] = -1;
+      CSV_HEADERS[key].forEach(function (alias) {
+        var idx = head.indexOf(alias.toLowerCase());
+        if (col[key] === -1 && idx !== -1) col[key] = idx;
+      });
+    });
+    if (col.name === -1) { result.missingHeaders.push("ชื่อสินค้า"); return result; }
+    function cell(r, key) { return col[key] === -1 ? "" : String(r[col[key]] == null ? "" : r[col[key]]).trim(); }
+
+    for (var i = 1; i < rows.length; i++) {
+      var r = rows[i], line = i + 1;
+      var name = cell(r, "name");
+      if (!name) { result.errors.push("แถว " + line + ": ไม่มีชื่อสินค้า"); continue; }
+      var qty = cell(r, "qty") === "" ? 0 : toNum(cell(r, "qty"));
+      var cost = cell(r, "cost") === "" ? 0 : toNum(cell(r, "cost"));
+      var price = cell(r, "price") === "" ? 0 : toNum(cell(r, "price"));
+      var low = cell(r, "low") === "" ? 5 : toNum(cell(r, "low"));
+      if (isNaN(qty) || isNaN(cost) || isNaN(price) || isNaN(low) || qty < 0 || cost < 0 || price < 0) {
+        result.errors.push("แถว " + line + " (" + name + "): ตัวเลขไม่ถูกต้อง");
+        continue;
+      }
+      result.items.push({
+        name: name, unit: cell(r, "unit") || "ชิ้น", qty: qty, cost: cost, price: price,
+        low: low, barcode: cell(r, "barcode"), category: cell(r, "category"), line: line
+      });
+    }
+    return result;
+  }
+
+  function closeImportDialog() { document.getElementById("importOverlay").classList.add("hidden"); }
+
+  function showImportDialog(title, bodyHtml, buttons) {
+    document.getElementById("importTitle").textContent = title;
+    document.getElementById("importBody").innerHTML = bodyHtml;
+    var box = document.getElementById("importActions");
+    box.innerHTML = "";
+    buttons.forEach(function (b) {
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = b.primary ? "btn-primary" : "btn-outline";
+      btn.style.cssText = "width:100%; margin-top:8px;";
+      btn.textContent = b.label;
+      btn.addEventListener("click", b.onClick);
+      box.appendChild(btn);
+    });
+    document.getElementById("importOverlay").classList.remove("hidden");
+  }
+
+  function escHtml(t) {
+    return String(t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; });
+  }
+
+  function findExistingProduct(item) {
+    var n = item.name.trim().toLowerCase();
+    return state.products.find(function (p) {
+      return (item.barcode && p.barcode && p.barcode === item.barcode) || p.name.trim().toLowerCase() === n;
+    });
+  }
+
+  function runProductImport(parsed, updateDuplicates) {
+    var ts = Date.now(), ops = [], added = 0, updated = 0, skipped = 0;
+    parsed.items.forEach(function (item) {
+      var existing = findExistingProduct(item);
+      if (existing && !updateDuplicates) { skipped++; return; }
+      if (existing) {
+        // อัปเดตทับ: แก้ข้อมูลสินค้า แต่ไม่ไปแตะจำนวนสต็อกที่นับอยู่ตอนนี้
+        existing.unit = item.unit; existing.cost = item.cost; existing.price = item.price;
+        existing.low = item.low;
+        if (item.category) existing.category = item.category;
+        if (item.barcode) existing.barcode = item.barcode;
+        ops.push(["products", existing]);
+        updated++;
+        return;
+      }
+      var product = {
+        id: uid(), name: item.name, unit: item.unit, qty: item.qty, cost: item.cost, price: item.price,
+        low: item.low, barcode: item.barcode, category: item.category
+      };
+      state.products.push(product);
+      ops.push(["products", product]);
+      if (product.qty > 0) {
+        var h = { id: uid(), kind: "stock", productId: product.id, productName: product.name, type: "in", qty: product.qty, note: "สต็อกเริ่มต้น (นำเข้าจากไฟล์)", ts: ts };
+        state.history.unshift(h);
+        ops.push(["history", h]);
+      }
+      added++;
+    });
+    saveState();
+    renderAll();
+    // เขียนขึ้น Firestore เป็นชุด (ชุดละไม่เกิน 400 รายการ)
+    var chunks = [];
+    for (var i = 0; i < ops.length; i += 400) chunks.push(ops.slice(i, i + 400));
+    Promise.all(chunks.map(function (chunk) {
+      var batch = db.batch();
+      chunk.forEach(function (op) { batch.set(db.collection(op[0]).doc(op[1].id), JSON.parse(JSON.stringify(op[1]))); });
+      return batch.commit();
+    })).then(function () {
+      showImportDialog("นำเข้าเรียบร้อย", "เพิ่มสินค้าใหม่ <b>" + added + "</b> รายการ" +
+        (updated ? "<br>อัปเดตรายการเดิม <b>" + updated + "</b> รายการ" : "") +
+        (skipped ? "<br>ข้ามรายการที่ซ้ำ <b>" + skipped + "</b> รายการ" : "") +
+        "<br><span style='color:#8B84A3;font-size:12px;'>ข้อมูลซิงก์ขึ้นมือถือและไอแพดให้แล้ว</span>",
+        [{ label: "ปิด", primary: true, onClick: closeImportDialog }]);
+    }).catch(function (err) {
+      console.error("นำเข้าสินค้าขึ้น Firestore ล้มเหลว:", err);
+      showImportDialog("นำเข้าไม่สำเร็จ", "บันทึกขึ้นฐานข้อมูลไม่สำเร็จ: " + escHtml(err && err.message || err) +
+        "<br>สินค้าถูกใส่ในเครื่องนี้แล้ว แต่ยังไม่ขึ้นเครื่องอื่น ตรวจสอบอินเทอร์เน็ต/กฎ Firebase แล้วลองใหม่",
+        [{ label: "ปิด", primary: true, onClick: closeImportDialog }]);
+    });
+  }
+
+  function handleImportFile(file) {
+    var reader = new FileReader();
+    reader.onerror = function () {
+      showImportDialog("อ่านไฟล์ไม่ได้", "ลองเลือกไฟล์ใหม่อีกครั้ง", [{ label: "ปิด", primary: true, onClick: closeImportDialog }]);
+    };
+    reader.onload = function () {
+      var parsed = readProductsFromCsv(String(reader.result));
+      var close = [{ label: "ปิด", primary: true, onClick: closeImportDialog }];
+      if (parsed.missingHeaders.length) {
+        showImportDialog("อ่านไฟล์ไม่ได้",
+          "ไม่พบหัวคอลัมน์ <b>" + escHtml(parsed.missingHeaders.join(", ")) + "</b><br>แถวแรกของไฟล์ต้องเป็นหัวคอลัมน์ เช่น ชื่อสินค้า, หน่วย, จำนวน, ราคาทุน, ราคาขาย, หมวดหมู่, บาร์โค้ด, แจ้งเตือนเมื่อเหลือ<br>และต้องบันทึกเป็น CSV UTF-8", close);
+        return;
+      }
+      if (parsed.items.length === 0) {
+        showImportDialog("ไม่พบสินค้าที่นำเข้าได้", parsed.errors.slice(0, 10).map(escHtml).join("<br>") || "ไฟล์ไม่มีข้อมูลสินค้า", close);
+        return;
+      }
+      var dup = parsed.items.filter(function (it) { return findExistingProduct(it); }).length;
+      var fresh = parsed.items.length - dup;
+      var totalCost = parsed.items.reduce(function (s, it) { return s + it.qty * it.cost; }, 0);
+      var noPrice = parsed.items.filter(function (it) { return !it.price; }).length;
+      var body = "พบสินค้าในไฟล์ <b>" + parsed.items.length + "</b> รายการ<br>" +
+        "• สินค้าใหม่ <b>" + fresh + "</b> รายการ<br>" +
+        "• ซ้ำกับที่มีอยู่แล้ว <b>" + dup + "</b> รายการ<br>" +
+        "• มูลค่าทุนรวมที่จะนำเข้า ฿" + formatMoney(totalCost) +
+        (noPrice ? "<br><span style='color:#C1543F;'>มี " + noPrice + " รายการที่ยังไม่มีราคาขาย (จะเป็น 0)</span>" : "") +
+        (parsed.errors.length ? "<br><span style='color:#C1543F;'>ข้ามแถวที่ผิดพลาด " + parsed.errors.length + " แถว:<br>" +
+          parsed.errors.slice(0, 5).map(escHtml).join("<br>") + (parsed.errors.length > 5 ? "<br>..." : "") + "</span>" : "");
+      var buttons = [];
+      if (fresh > 0 || dup > 0) {
+        buttons.push({ label: dup > 0 ? "นำเข้าเฉพาะสินค้าใหม่ (ข้ามที่ซ้ำ)" : "ยืนยันนำเข้า", primary: true, onClick: function () { runProductImport(parsed, false); } });
+      }
+      if (dup > 0) {
+        buttons.push({ label: "นำเข้า และอัปเดตข้อมูลรายการที่ซ้ำ (ไม่แตะจำนวนสต็อก)", primary: false, onClick: function () { runProductImport(parsed, true); } });
+      }
+      buttons.push({ label: "ยกเลิก", primary: false, onClick: closeImportDialog });
+      showImportDialog("ตรวจสอบก่อนนำเข้า", body, buttons);
+    };
+    reader.readAsText(file, "UTF-8");
   }
 
   /* ---------------- Init ---------------- */

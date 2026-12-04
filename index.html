@@ -189,8 +189,9 @@
   <!-- ===== SELL / POS TAB ===== -->
   <div id="tabSell">
     <div class="card shadow">
-      <input id="sellSearchInput" class="search-input" placeholder="ค้นหาสินค้าเพื่อเพิ่มลงตะกร้า..." />
+      <input id="sellSearchInput" class="search-input" placeholder="ค้นหาชื่อสินค้า หรือยิงบาร์โค้ด..." />
     </div>
+    <div id="sellCategoryChips" style="display:flex; gap:6px; overflow-x:auto; padding:8px 2px; margin-top:2px;"></div>
     <button class="btn-primary" id="scanForSellBtn" style="margin-top:8px; background:#4F7FE0;">📷 สแกนบาร์โค้ดเพิ่มลงตะกร้า</button>
 
     <div class="card" style="margin-top:8px;">
@@ -227,7 +228,7 @@
   <!-- ===== PRODUCTS TAB ===== -->
   <div id="tabProducts" class="hidden">
     <div class="card shadow">
-      <input id="searchInput" class="search-input" placeholder="ค้นหาสินค้า..." />
+      <input id="searchInput" class="search-input" placeholder="ค้นหาชื่อสินค้า หรือบาร์โค้ด..." />
     </div>
     <div id="categoryChips" style="display:flex; gap:6px; overflow-x:auto; padding:8px 2px; margin-top:2px;"></div>
     <button class="btn-primary" id="toggleAddBtn" style="margin-top:12px;">+ เพิ่มสินค้าใหม่</button>
@@ -253,7 +254,10 @@
       <div class="manual-label">แจ้งเตือนเมื่อสต็อกเหลือไม่เกิน</div>
       <input id="fLow" type="number" class="field" placeholder="เช่น 5" value="5" />
       <div class="manual-label">รหัสบาร์โค้ด (ไม่บังคับ)</div>
-      <input id="fBarcode" class="field" placeholder="รหัสบาร์โค้ด (ไม่บังคับ)" />
+      <div class="row">
+        <input id="fBarcode" class="field" placeholder="รหัสบาร์โค้ด (ไม่บังคับ)" />
+        <button type="button" id="fScanBtn" class="btn-outline" style="flex:0 0 auto; width:auto; padding:8px 14px; margin-bottom:8px;">📷 สแกน</button>
+      </div>
       <div class="manual-label">หมวดหมู่ (แตะเพื่อเลือก ไม่บังคับ)</div>
       <div id="formCategoryChips" class="form-chips"></div>
       <input id="fCategory" class="field hidden" placeholder="พิมพ์ชื่อหมวดใหม่" />
@@ -378,6 +382,40 @@
         <button class="btn-primary" id="manualSearchBtn" style="flex:0 0 auto; width:auto; padding:8px 16px;">ค้นหา</button>
       </div>
     </div>
+  </div>
+</div>
+
+<!-- ===== Edit product dialog ===== -->
+<div class="qr-overlay hidden" id="editOverlay">
+  <div class="qr-card" style="max-width:400px; text-align:left; max-height:90vh; overflow-y:auto;">
+    <div class="section-title">แก้ไขสินค้า</div>
+    <div class="manual-label">ชื่อสินค้า</div>
+    <input id="eName" class="field" />
+    <div class="row-labels"><span>หน่วยนับ</span><span>จำนวนคงเหลือ</span></div>
+    <div class="row">
+      <select id="eUnit" class="field"><option>ชิ้น</option><option>ถุง</option><option>ขวด</option><option>กล่อง</option><option>แพ็ค</option><option>กระป๋อง</option><option>ห่อ</option><option>ถ้วย</option><option>แผง</option><option>ม้วน</option><option>ก้อน</option></select>
+      <input id="eQty" type="number" inputmode="decimal" class="field" />
+    </div>
+    <div class="row-labels"><span>ราคาทุน/หน่วย (บาท)</span><span>ราคาขาย/หน่วย (บาท)</span></div>
+    <div class="row">
+      <input id="eCost" type="number" inputmode="decimal" step="any" class="field" />
+      <input id="ePrice" type="number" inputmode="decimal" step="any" class="field" />
+    </div>
+    <div id="eProfitHint" style="font-size:13px; margin:-2px 0 8px;"></div>
+    <div class="manual-label">แจ้งเตือนเมื่อสต็อกเหลือไม่เกิน</div>
+    <input id="eLow" type="number" inputmode="numeric" class="field" />
+    <div class="manual-label">รหัสบาร์โค้ด (ยิงด้วยเครื่องสแกน หรือแตะปุ่มสแกนด้วยกล้อง)</div>
+    <div class="row">
+      <input id="eBarcode" class="field" placeholder="ยังไม่มีบาร์โค้ด" />
+      <button type="button" id="eScanBtn" class="btn-outline" style="flex:0 0 auto; width:auto; padding:8px 14px; margin-bottom:8px;">📷 สแกน</button>
+    </div>
+    <div id="eBarcodeHint" style="font-size:13px; margin:-2px 0 8px; color:#C1543F;"></div>
+    <div class="manual-label">หมวดหมู่ (แตะเพื่อเลือก)</div>
+    <div id="editCategoryChips" class="form-chips"></div>
+    <input id="eCategory" class="field hidden" placeholder="พิมพ์ชื่อหมวดใหม่" />
+    <div id="eError" style="color:#C1543F; font-size:13px; min-height:18px;"></div>
+    <button type="button" class="btn-primary" id="eSaveBtn">บันทึกการแก้ไข</button>
+    <button type="button" class="btn-outline" id="eCancelBtn" style="width:100%; margin-top:8px;">ยกเลิก</button>
   </div>
 </div>
 
@@ -573,14 +611,17 @@
 
   function renderCategoryChips() {
     var cats = getAllCategories();
+    var noBarcode = state.products.filter(function (p) { return !p.barcode; }).length;
     var chipArea = document.getElementById("categoryChips");
-    if (cats.length === 0) { chipArea.innerHTML = ""; chipArea.style.display = "none"; return; }
+    if (activeCategory === "__nobarcode__" && noBarcode === 0) activeCategory = "all";
+    if (cats.length === 0 && noBarcode === 0) { chipArea.innerHTML = ""; chipArea.style.display = "none"; return; }
     chipArea.style.display = "flex";
     var all = ["all"].concat(cats);
+    if (noBarcode > 0) all.push("__nobarcode__");
     chipArea.innerHTML = "";
     all.forEach(function (c) {
       var chip = document.createElement("button");
-      chip.textContent = c === "all" ? "ทั้งหมด" : c;
+      chip.textContent = c === "all" ? "ทั้งหมด" : (c === "__nobarcode__" ? "ยังไม่มีบาร์โค้ด (" + noBarcode + ")" : c);
       chip.style.cssText = "white-space:nowrap; padding:6px 14px; border-radius:16px; border:1px solid #E6E1F2; font-size:13px; flex-shrink:0;" +
         (activeCategory === c ? "background:#6C5CE0; color:#fff; border-color:#6C5CE0;" : "background:#fff; color:#8B84A3;");
       chip.addEventListener("click", function () { activeCategory = c; renderProductList(); });
@@ -594,8 +635,8 @@
     var search = document.getElementById("searchInput").value.toLowerCase();
     var listEl = document.getElementById("productList");
     var filtered = state.products.filter(function (p) {
-      var matchSearch = p.name.toLowerCase().indexOf(search) !== -1;
-      var matchCat = activeCategory === "all" || p.category === activeCategory;
+      var matchSearch = p.name.toLowerCase().indexOf(search) !== -1 || (p.barcode && String(p.barcode).indexOf(search) !== -1);
+      var matchCat = activeCategory === "all" || (activeCategory === "__nobarcode__" ? !p.barcode : p.category === activeCategory);
       return matchSearch && matchCat;
     });
     listEl.innerHTML = "";
@@ -615,7 +656,7 @@
     var lastCategory = null;
     filtered.forEach(function (p) {
       var thisCategory = p.category || "ไม่ระบุหมวดหมู่";
-      if (activeCategory === "all" && thisCategory !== lastCategory) {
+      if ((activeCategory === "all" || activeCategory === "__nobarcode__") && thisCategory !== lastCategory) {
         lastCategory = thisCategory;
         var groupHead = document.createElement("div");
         groupHead.textContent = thisCategory;
@@ -718,12 +759,18 @@
         outBtn.className = "btn-out";
         outBtn.textContent = "จ่ายออก";
         outBtn.onclick = function () { activeAdjust = { id: p.id, type: "out" }; renderProductList(); };
+        var editBtn = document.createElement("button");
+        editBtn.className = "btn-del";
+        editBtn.style.color = "#6C5CE0";
+        editBtn.textContent = "แก้ไข";
+        editBtn.onclick = function () { openEditDialog(p.id); };
         var delBtn = document.createElement("button");
         delBtn.className = "btn-del";
         delBtn.textContent = "ลบ";
         delBtn.onclick = function () { removeProduct(p.id); };
         actions.appendChild(inBtn);
         actions.appendChild(outBtn);
+        actions.appendChild(editBtn);
         actions.appendChild(delBtn);
         card.appendChild(actions);
       }
@@ -804,6 +851,9 @@
   function handleAddProduct() {
     var name = document.getElementById("fName").value.trim();
     if (!name) return;
+    var newBarcode = document.getElementById("fBarcode").value.trim();
+    var barcodeOwner = newBarcode && state.products.find(function (p) { return p.barcode === newBarcode; });
+    if (barcodeOwner) { showAlertBanner("บาร์โค้ดนี้ใช้กับ \"" + barcodeOwner.name + "\" อยู่แล้ว"); return; }
     var product = {
       id: uid(), name: name,
       unit: document.getElementById("fUnit").value,
@@ -868,11 +918,34 @@
     setTimeout(function () { if (note.parentNode) note.parentNode.removeChild(note); }, 1800);
   }
 
+  var sellCategory = "all";
+
+  function renderSellCategoryChips() {
+    var cats = getAllCategories();
+    var area = document.getElementById("sellCategoryChips");
+    if (cats.length === 0) { area.innerHTML = ""; area.style.display = "none"; return; }
+    if (sellCategory !== "all" && cats.indexOf(sellCategory) === -1) sellCategory = "all";
+    area.style.display = "flex";
+    area.innerHTML = "";
+    ["all"].concat(cats).forEach(function (c) {
+      var chip = document.createElement("button");
+      chip.textContent = c === "all" ? "ทั้งหมด" : c;
+      chip.style.cssText = "white-space:nowrap; padding:7px 15px; border-radius:16px; border:1px solid #E6E1F2; font-size:14px; flex-shrink:0;" +
+        (sellCategory === c ? "background:#6C5CE0; color:#fff; border-color:#6C5CE0;" : "background:#fff; color:#8B84A3;");
+      chip.addEventListener("click", function () { sellCategory = c; renderSellProductList(); });
+      area.appendChild(chip);
+    });
+  }
+
   function renderSellProductList() {
+    renderSellCategoryChips();
     var search = document.getElementById("sellSearchInput").value.toLowerCase();
     var listEl = document.getElementById("sellProductList");
-    var filtered = state.products.filter(function (p) { return p.name.toLowerCase().indexOf(search) !== -1 && p.qty > 0; });
-    var existingNotice = listEl.querySelector('div[data-notice]');
+    var filtered = state.products.filter(function (p) {
+      var matchSearch = p.name.toLowerCase().indexOf(search) !== -1 || (p.barcode && String(p.barcode).indexOf(search) !== -1);
+      var matchCat = sellCategory === "all" || p.category === sellCategory;
+      return matchSearch && matchCat && p.qty > 0;
+    });
     listEl.innerHTML = "";
     if (filtered.length === 0) {
       var msg = document.createElement("div");
@@ -881,7 +954,21 @@
       listEl.appendChild(msg);
       return;
     }
+    filtered.sort(function (a, b) {
+      var ca = a.category || "ไม่ระบุหมวดหมู่", cb = b.category || "ไม่ระบุหมวดหมู่";
+      if (ca !== cb) return ca.localeCompare(cb, "th");
+      return a.name.localeCompare(b.name, "th");
+    });
+    var lastCat = null;
     filtered.forEach(function (p) {
+      var thisCat = p.category || "ไม่ระบุหมวดหมู่";
+      if (sellCategory === "all" && thisCat !== lastCat) {
+        lastCat = thisCat;
+        var head = document.createElement("div");
+        head.textContent = thisCat;
+        head.style.cssText = "font-size:12px; font-weight:600; color:#6C5CE0; margin:12px 0 2px;";
+        listEl.appendChild(head);
+      }
       var row = document.createElement("div");
       row.className = "sell-list-row";
       var left = document.createElement("div");
@@ -1330,9 +1417,12 @@
     startScanner();
   }
 
+  var pendingFill = null; // { apply(code), restore() } ใช้ตอนสแกนเพื่อ "ใส่ค่าลงช่องบาร์โค้ด"
+
   function closeScanner() {
     document.getElementById("scannerOverlay").classList.add("hidden");
     stopScanner();
+    if (pendingFill) { var pf = pendingFill; pendingFill = null; pf.restore(); } // ปิดโดยไม่ได้สแกน: กลับไปหน้าเดิม
   }
 
   function stopScanner() {
@@ -1373,6 +1463,15 @@
   function handleScanned(code) {
     var match = state.products.find(function (p) { return p.barcode && p.barcode === code; });
     var toastArea = document.getElementById("scanToastArea");
+
+    if (scanMode === "fill" && pendingFill) {
+      var pf = pendingFill;
+      pendingFill = null;
+      stopScanner();
+      document.getElementById("scannerOverlay").classList.add("hidden");
+      pf.apply(code);
+      return;
+    }
 
     if (scanMode === "pos") {
       toastArea.innerHTML = "";
@@ -1416,6 +1515,7 @@
     if (activeTag === "INPUT" || activeTag === "SELECT" || activeTag === "TEXTAREA") return;
     if (tab !== "sell" && tab !== "products") return;
     if (!document.getElementById("scannerOverlay").classList.contains("hidden")) return; // camera modal has its own input
+    if (document.querySelector(".qr-overlay:not(.hidden)")) return; // มีหน้าต่างแก้ไข/นำเข้า/QR เปิดอยู่
 
     if (e.key === "Enter") {
       if (hwScanBuffer.length >= 4) {
@@ -1478,6 +1578,29 @@
   document.getElementById("saveProductBtn").addEventListener("click", handleAddProduct);
   document.getElementById("scanForStockBtn").addEventListener("click", function () { openScanner("stock"); });
   document.getElementById("importCsvBtn").addEventListener("click", function () { document.getElementById("importCsvInput").click(); });
+  // แก้ไขสินค้า
+  document.getElementById("eSaveBtn").addEventListener("click", saveEditProduct);
+  document.getElementById("eCancelBtn").addEventListener("click", closeEditDialog);
+  ["eCost", "ePrice", "eBarcode"].forEach(function (id) { document.getElementById(id).addEventListener("input", updateEditHints); });
+  document.getElementById("eCategory").addEventListener("input", function () { /* พิมพ์หมวดใหม่ ไม่ต้องทำอะไรเพิ่ม */ });
+  document.getElementById("eScanBtn").addEventListener("click", function () {
+    var overlay = document.getElementById("editOverlay");
+    overlay.classList.add("hidden"); // ซ่อนหน้าต่างแก้ไขไว้ชั่วคราว ให้กล้องขึ้นมาแทน
+    pendingFill = {
+      apply: function (code) { document.getElementById("eBarcode").value = code; updateEditHints(); overlay.classList.remove("hidden"); },
+      restore: function () { overlay.classList.remove("hidden"); }
+    };
+    openScanner("fill");
+  });
+  // ฟอร์มเพิ่มสินค้าใหม่: สแกนใส่ช่องบาร์โค้ด
+  document.getElementById("fScanBtn").addEventListener("click", function () {
+    pendingFill = { apply: function (code) { document.getElementById("fBarcode").value = code; }, restore: function () {} };
+    openScanner("fill");
+  });
+  // ยิงด้วยเครื่องสแกนในช่องบาร์โค้ด: กด Enter ที่ท้ายรหัสแล้วเก็บแป้นพิมพ์ ไม่ให้ฟอร์มเด้ง
+  ["eBarcode", "fBarcode"].forEach(function (id) {
+    document.getElementById(id).addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); this.blur(); } });
+  });
   document.getElementById("importCsvInput").addEventListener("change", function () {
     var f = this.files && this.files[0];
     this.value = ""; // ให้เลือกไฟล์เดิมซ้ำได้
@@ -2078,6 +2201,134 @@
       showImportDialog("ตรวจสอบก่อนนำเข้า", body, buttons);
     };
     reader.readAsText(file, "UTF-8");
+  }
+
+  /* ---------------- แก้ไขสินค้า (ชื่อ / ราคา / บาร์โค้ด / หมวด / ยอดคงเหลือ) ---------------- */
+
+  var editingId = null;
+  var editCustomMode = false;
+
+  function renderEditCategoryChips() {
+    var area = document.getElementById("editCategoryChips");
+    var input = document.getElementById("eCategory");
+    var list = DEFAULT_CATEGORIES.slice();
+    getAllCategories().forEach(function (c) { if (list.indexOf(c) === -1) list.push(c); });
+    var value = input.value.trim();
+    var isCustom = editCustomMode || (value !== "" && list.indexOf(value) === -1);
+    area.innerHTML = "";
+    list.forEach(function (c) {
+      var chip = document.createElement("button");
+      chip.type = "button";
+      chip.className = "form-chip" + (c === value ? " selected" : "");
+      chip.textContent = c;
+      chip.addEventListener("click", function () {
+        editCustomMode = false;
+        input.value = (input.value.trim() === c) ? "" : c;
+        renderEditCategoryChips();
+      });
+      area.appendChild(chip);
+    });
+    var addChip = document.createElement("button");
+    addChip.type = "button";
+    addChip.className = "form-chip add" + (isCustom ? " selected" : "");
+    addChip.textContent = "+ หมวดใหม่";
+    addChip.addEventListener("click", function () {
+      editCustomMode = true;
+      if (list.indexOf(input.value.trim()) !== -1) input.value = "";
+      renderEditCategoryChips();
+      input.focus();
+    });
+    area.appendChild(addChip);
+    input.classList.toggle("hidden", !isCustom);
+  }
+
+  function updateEditHints() {
+    var cost = Number(document.getElementById("eCost").value);
+    var priceRaw = document.getElementById("ePrice").value;
+    var price = Number(priceRaw);
+    var hint = document.getElementById("eProfitHint");
+    if (priceRaw === "" || isNaN(price) || isNaN(cost)) { hint.textContent = ""; }
+    else if (price < cost) { hint.style.color = "#C1543F"; hint.textContent = "⚠️ ขายต่ำกว่าทุน ขาดทุน ฿" + formatMoney(cost - price) + " ต่อหน่วย"; }
+    else {
+      var pct = cost > 0 ? " (" + Math.round((price - cost) / cost * 100) + "% จากทุน)" : "";
+      hint.style.color = "#3F8F6C";
+      hint.textContent = "กำไรต่อหน่วย ฿" + formatMoney(price - cost) + pct;
+    }
+    var code = document.getElementById("eBarcode").value.trim();
+    var owner = code && state.products.find(function (p) { return p.barcode === code && p.id !== editingId; });
+    document.getElementById("eBarcodeHint").textContent = owner ? "⚠️ บาร์โค้ดนี้ใช้กับ \"" + owner.name + "\" อยู่แล้ว" : "";
+  }
+
+  function openEditDialog(id) {
+    var p = state.products.find(function (x) { return x.id === id; });
+    if (!p) return;
+    editingId = id;
+    editCustomMode = false;
+    var unitSel = document.getElementById("eUnit");
+    if (p.unit && Array.prototype.every.call(unitSel.options, function (o) { return o.value !== p.unit; })) {
+      var extra = document.createElement("option"); extra.textContent = p.unit; unitSel.appendChild(extra);
+    }
+    document.getElementById("eName").value = p.name || "";
+    unitSel.value = p.unit || "ชิ้น";
+    document.getElementById("eQty").value = p.qty;
+    document.getElementById("eCost").value = p.cost;
+    document.getElementById("ePrice").value = p.price;
+    document.getElementById("eLow").value = p.low;
+    document.getElementById("eBarcode").value = p.barcode || "";
+    document.getElementById("eCategory").value = p.category || "";
+    document.getElementById("eError").textContent = "";
+    renderEditCategoryChips();
+    updateEditHints();
+    document.getElementById("editOverlay").classList.remove("hidden");
+  }
+
+  function closeEditDialog() {
+    document.getElementById("editOverlay").classList.add("hidden");
+    editingId = null;
+  }
+
+  function saveEditProduct() {
+    var p = state.products.find(function (x) { return x.id === editingId; });
+    var err = document.getElementById("eError");
+    if (!p) { closeEditDialog(); return; }
+    var name = document.getElementById("eName").value.trim();
+    var qty = Number(document.getElementById("eQty").value);
+    var costRaw = document.getElementById("eCost").value, priceRaw = document.getElementById("ePrice").value, lowRaw = document.getElementById("eLow").value;
+    var cost = costRaw === "" ? 0 : Number(costRaw), price = priceRaw === "" ? 0 : Number(priceRaw), low = lowRaw === "" ? 0 : Number(lowRaw);
+    var barcode = document.getElementById("eBarcode").value.trim();
+    if (!name) { err.textContent = "กรุณาใส่ชื่อสินค้า"; return; }
+    if (document.getElementById("eQty").value === "" || isNaN(qty) || qty < 0) { err.textContent = "จำนวนคงเหลือต้องเป็นตัวเลข 0 ขึ้นไป"; return; }
+    if (isNaN(cost) || isNaN(price) || isNaN(low) || cost < 0 || price < 0 || low < 0) { err.textContent = "ราคาและจุดแจ้งเตือนต้องเป็นตัวเลข 0 ขึ้นไป"; return; }
+    var sameName = state.products.find(function (x) { return x.id !== p.id && x.name.trim().toLowerCase() === name.toLowerCase(); });
+    if (sameName) { err.textContent = "มีสินค้าชื่อ \"" + sameName.name + "\" อยู่แล้ว"; return; }
+    var owner = barcode && state.products.find(function (x) { return x.id !== p.id && x.barcode === barcode; });
+    if (owner) { err.textContent = "บาร์โค้ดนี้ใช้กับ \"" + owner.name + "\" อยู่แล้ว"; return; }
+
+    var fields = {
+      name: name, unit: document.getElementById("eUnit").value, cost: cost, price: price, low: low,
+      barcode: barcode, category: document.getElementById("eCategory").value.trim()
+    };
+    var diff = qty - p.qty;
+    Object.keys(fields).forEach(function (k) { p[k] = fields[k]; });
+    cart.forEach(function (c) { // ตะกร้าที่ค้างอยู่ใช้ราคา/ชื่อใหม่
+      if (c.productId === p.id) { c.name = p.name; c.unit = p.unit; c.price = p.price; c.cost = p.cost; }
+    });
+    var payload = Object.assign({}, fields);
+    if (diff !== 0) {
+      p.qty = qty;
+      payload.qty = firebase.firestore.FieldValue.increment(diff); // เทียบกับยอดล่าสุดบนฐานข้อมูล กันชนกับการขายจากอีกเครื่อง
+      addHistory({
+        id: uid(), kind: "stock", productId: p.id, productName: p.name,
+        type: diff > 0 ? "in" : "out", qty: Math.abs(diff), note: "แก้ไขยอดสต็อก (ปรับตามที่นับจริง)", ts: Date.now()
+      });
+    }
+    db.collection("products").doc(p.id).set(payload, { merge: true }).catch(function (e) {
+      console.error("บันทึกการแก้ไขสินค้าล้มเหลว:", e);
+      showAlertBanner("บันทึกขึ้นฐานข้อมูลไม่สำเร็จ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่");
+    });
+    saveState();
+    renderAll();
+    closeEditDialog();
   }
 
   /* ---------------- Init ---------------- */

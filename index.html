@@ -188,18 +188,7 @@
 
   <!-- ===== SELL / POS TAB ===== -->
   <div id="tabSell">
-    <div class="card shadow">
-      <input id="sellSearchInput" class="search-input" placeholder="ค้นหาชื่อสินค้า หรือยิงบาร์โค้ด..." />
-    </div>
-    <div id="sellCategoryChips" style="display:flex; gap:6px; overflow-x:auto; padding:8px 2px; margin-top:2px;"></div>
-    <button class="btn-primary" id="scanForSellBtn" style="margin-top:8px; background:#4F7FE0;">📷 สแกนบาร์โค้ดเพิ่มลงตะกร้า</button>
-
-    <div class="card" style="margin-top:8px;">
-      <div class="section-title" style="margin-bottom:4px;">เลือกสินค้า</div>
-      <div id="sellProductList"></div>
-    </div>
-
-    <div class="card" style="margin-top:8px;">
+    <div class="card" id="cartCard">
       <div class="section-title">ตะกร้า</div>
       <div id="cartList"></div>
       <div id="cartEmptyMsg" class="empty-msg" style="padding:16px 0;">ยังไม่มีสินค้าในตะกร้า</div>
@@ -222,6 +211,18 @@
           <button class="btn-primary" id="showQrBtn" style="background:#4F7FE0;">📱 แสดง QR ให้ลูกค้าสแกน</button>
         </div>
       </div>
+    </div>
+
+    <div style="height:8px;"></div>
+    <div class="card shadow">
+      <input id="sellSearchInput" class="search-input" placeholder="ค้นหาชื่อสินค้า หรือยิงบาร์โค้ด..." />
+    </div>
+    <div id="sellCategoryChips" style="display:flex; gap:6px; overflow-x:auto; padding:8px 2px; margin-top:2px;"></div>
+    <button class="btn-primary" id="scanForSellBtn" style="margin-top:8px; background:#4F7FE0;">📷 สแกนบาร์โค้ดเพิ่มลงตะกร้า</button>
+
+    <div class="card" style="margin-top:8px;">
+      <div class="section-title" style="margin-bottom:4px;">เลือกสินค้า</div>
+      <div id="sellProductList"></div>
     </div>
   </div>
 
@@ -1564,11 +1565,104 @@
       hwScanBuffer = "";
       return;
     }
-    if (e.key.length === 1) {
-      hwScanBuffer += e.key;
+    if (e.ctrlKey || e.altKey || e.metaKey) return;
+    var hch = scanCharFromEvent(e);
+    if (hch !== null) {
+      hwScanBuffer += hch;
       clearTimeout(hwScanTimer);
       hwScanTimer = setTimeout(function () { hwScanBuffer = ""; }, 300);
     }
+  });
+
+  /* ---------------- Scanner keyboard-layout fix ---------------- */
+  // เครื่องยิงบาร์โค้ดส่ง "ตำแหน่งปุ่ม" (เช่น Digit1) ไม่ได้ส่งตัวอักษร
+  // ถ้าคีย์บอร์ดเป็นภาษาไทย ปุ่มเลข 1-0 จะกลายเป็น ๅ / - ภ ถ ุ ึ ค ต จ
+  // เราเลยอ่านจาก e.code (ตำแหน่งปุ่ม) แทน e.key เพื่อให้ได้เลขเดิมเสมอ ไม่ว่าจะเปิดภาษาอะไรอยู่
+  var THAI_DIGIT_FALLBACK = { "ๅ": "1", "/": "2", "-": "3", "ภ": "4", "ถ": "5", "ุ": "6", "ึ": "7", "ค": "8", "ต": "9", "จ": "0" };
+
+  function scanCharFromEvent(e) {
+    var c = e.code || "";
+    var m = /^Digit(\d)$/.exec(c) || /^Numpad(\d)$/.exec(c);
+    if (m) return m[1];
+    m = /^Key([A-Z])$/.exec(c);
+    if (m) {
+      var caps = e.getModifierState && e.getModifierState("CapsLock");
+      return (e.shiftKey !== !!caps) ? m[1] : m[1].toLowerCase();
+    }
+    if (c === "Minus" || c === "NumpadSubtract") return "-";
+    if (c === "Period" || c === "NumpadDecimal") return ".";
+    if (!c && e.key && e.key.length === 1) {
+      // อุปกรณ์ที่ไม่ส่ง e.code (เช่นบางเครื่องมือถือ) ใช้ e.key แล้วแปลงไทย→เลขเป็นทางสำรอง
+      if (/^[0-9A-Za-z]$/.test(e.key)) return e.key;
+      if (THAI_DIGIT_FALLBACK[e.key]) return THAI_DIGIT_FALLBACK[e.key];
+    }
+    return null;
+  }
+
+  function insertAtCursor(el, text) {
+    var s = el.selectionStart, en = el.selectionEnd, v = el.value;
+    el.value = v.slice(0, s) + text + v.slice(en);
+    el.selectionStart = el.selectionEnd = s + text.length;
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+
+  // ช่องที่เป็นบาร์โค้ดล้วน: แปลงเป็นตัวเลข/ตัวอักษรอังกฤษเสมอ
+  // ช่องค้นหา: แปลงเฉพาะตอนพิมพ์รัว ๆ (เครื่องยิง) ส่วนคนพิมพ์ไทยเองยังพิมพ์ได้ปกติ
+  [
+    { id: "fBarcode", only: true },
+    { id: "eBarcode", only: true },
+    { id: "manualCode", only: true },
+    { id: "sellSearchInput", only: false, mode: "pos" },
+    { id: "searchInput", only: false, mode: "stock" }
+  ].forEach(function (cfg) {
+    var el = document.getElementById(cfg.id);
+    if (!el) return;
+    var st = { t: 0, buf: "", burst: false, passed: 0 };
+
+    el.addEventListener("keydown", function (e) {
+      if (e.ctrlKey || e.altKey || e.metaKey) return;
+      var now = Date.now();
+
+      if (e.key === "Enter") {
+        var code = st.buf, wasBurst = st.burst;
+        st.t = 0; st.buf = ""; st.burst = false; st.passed = 0;
+        if (!cfg.only && wasBurst && code.length >= 4) {
+          e.preventDefault();
+          el.value = "";
+          el.dispatchEvent(new Event("input", { bubbles: true }));
+          scanMode = cfg.mode;
+          handleScanned(code);
+        }
+        return;
+      }
+
+      var ch = scanCharFromEvent(e);
+      if (ch === null) return;
+
+      if (cfg.only) {
+        e.preventDefault();
+        insertAtCursor(el, ch);
+        st.buf += ch; st.t = now; st.burst = true;
+        return;
+      }
+
+      var fast = (now - st.t) < 50 && st.buf.length > 0;
+      st.t = now;
+      if (!fast) { st.buf = ch; st.burst = false; st.passed = 1; return; }
+
+      st.buf += ch;
+      if (!st.burst && st.buf.length >= 3) {
+        // รู้แล้วว่าเป็นเครื่องยิง: แก้ตัวอักษรที่หลุดเป็นไทยไปก่อนหน้านี้ให้เป็นเลขที่ถูกต้อง
+        st.burst = true;
+        var n = st.passed, pos = el.selectionStart;
+        if (pos >= n) {
+          el.value = el.value.slice(0, pos - n) + st.buf.slice(0, n) + el.value.slice(pos);
+          el.selectionStart = el.selectionEnd = pos;
+        }
+      }
+      if (st.burst) { e.preventDefault(); insertAtCursor(el, ch); }
+      else { st.passed++; }
+    });
   });
 
   /* ---------------- Wire up events ---------------- */

@@ -252,6 +252,11 @@
         <input id="fCost" type="number" class="field" placeholder="ราคาทุน/หน่วย" />
         <input id="fPrice" type="number" class="field" placeholder="ราคาขาย/หน่วย" />
       </div>
+      <div class="row-labels"><span>หน่วยซื้อ (ถาด/แพ็ค/กล่อง)</span><span>ชิ้นต่อ 1 หน่วยซื้อ</span></div>
+      <div class="row">
+        <input id="fBuyUnit" class="field" list="buyUnitList" placeholder="เช่น แพ็ค (ไม่บังคับ)" />
+        <input id="fPack" type="number" inputmode="decimal" step="any" class="field" placeholder="เช่น 12" />
+      </div>
       <div class="manual-label">แจ้งเตือนเมื่อสต็อกเหลือไม่เกิน</div>
       <input id="fLow" type="number" class="field" placeholder="เช่น 5" value="5" />
       <div class="manual-label">รหัสบาร์โค้ด (ไม่บังคับ)</div>
@@ -403,6 +408,12 @@
       <input id="ePrice" type="number" inputmode="decimal" step="any" class="field" />
     </div>
     <div id="eProfitHint" style="font-size:13px; margin:-2px 0 8px;"></div>
+    <div class="row-labels"><span>หน่วยซื้อ (ถาด/แพ็ค/กล่อง)</span><span>ชิ้นต่อ 1 หน่วยซื้อ</span></div>
+    <div class="row">
+      <input id="eBuyUnit" class="field" list="buyUnitList" placeholder="เช่น แพ็ค" />
+      <input id="ePack" type="number" inputmode="decimal" step="any" class="field" placeholder="เช่น 12" />
+    </div>
+    <datalist id="buyUnitList"><option value="ถาด"></option><option value="แพ็ค"></option><option value="กล่อง"></option><option value="ลัง"></option><option value="โหล"></option><option value="ห่อ"></option></datalist>
     <div class="manual-label">แจ้งเตือนเมื่อสต็อกเหลือไม่เกิน</div>
     <input id="eLow" type="number" inputmode="numeric" class="field" />
     <div class="manual-label">รหัสบาร์โค้ด (ยิงด้วยเครื่องสแกน หรือแตะปุ่มสแกนด้วยกล้อง)</div>
@@ -698,6 +709,12 @@
       left.querySelectorAll(".product-meta")[0].textContent =
         "ทุน ฿" + formatMoney(p.cost) + " · ขาย ฿" + formatMoney(p.price) + " / " + p.unit;
       if (p.barcode) left.querySelectorAll(".product-meta")[1].textContent = "รหัส " + p.barcode;
+      if (p.buyUnit && Number(p.packSize) > 0) {
+        var packInfo = document.createElement("div");
+        packInfo.className = "product-meta";
+        packInfo.textContent = "ซื้อมา: 1 " + p.buyUnit + " = " + p.packSize + " " + p.unit;
+        left.appendChild(packInfo);
+      }
 
       var right = document.createElement("div");
       right.innerHTML = '<div class="product-qty"></div><div class="product-unit"></div>';
@@ -732,6 +749,54 @@
         amtInput.placeholder = "จำนวน";
         amtInput.id = "adjustAmount";
         panel.appendChild(amtInput);
+
+        var unitSel = null, totalInput = null, previewEl = null;
+        var hasBuy = !!(p.buyUnit && Number(p.packSize) > 0);
+        if (activeAdjust.type === "in") {
+          if (hasBuy) {
+            amtInput.placeholder = "จำนวนที่รับเข้า";
+            unitSel = document.createElement("select");
+            unitSel.className = "field";
+            unitSel.id = "adjustUnit";
+            var optBuy = document.createElement("option");
+            optBuy.value = "__buy__";
+            optBuy.textContent = "นับเป็น " + p.buyUnit + " (1 " + p.buyUnit + " = " + p.packSize + " " + p.unit + ")";
+            var optBase = document.createElement("option");
+            optBase.value = "__base__";
+            optBase.textContent = "นับเป็น " + p.unit;
+            unitSel.appendChild(optBuy);
+            unitSel.appendChild(optBase);
+            panel.appendChild(unitSel);
+          }
+          totalInput = document.createElement("input");
+          totalInput.type = "number";
+          totalInput.setAttribute("inputmode", "decimal");
+          totalInput.step = "any";
+          totalInput.className = "field";
+          totalInput.id = "adjustTotal";
+          totalInput.placeholder = "ราคารวมที่จ่ายรอบนี้ (บาท) ไม่บังคับ — ใส่แล้วทุนต่อ" + p.unit + "อัปเดตให้";
+          panel.appendChild(totalInput);
+
+          previewEl = document.createElement("div");
+          previewEl.style.cssText = "font-size:13px; color:#3F8F6C; margin:-2px 0 8px; white-space:pre-line;";
+          panel.appendChild(previewEl);
+
+          var refreshPreview = function () {
+            var amt = Number(amtInput.value), tot = Number(totalInput.value);
+            if (!amt || amt <= 0) { previewEl.textContent = ""; return; }
+            var buy = hasBuy && unitSel.value === "__buy__";
+            var pieces = Math.round((buy ? amt * p.packSize : amt) * 1000) / 1000;
+            var txt = "รับเข้า " + pieces + " " + p.unit + (buy ? " (" + amt + " " + p.buyUnit + " × " + p.packSize + ")" : "") +
+              " → คงเหลือ " + (p.qty + pieces) + " " + p.unit;
+            if (tot > 0 && pieces > 0) {
+              txt += "\nทุนใหม่ ฿" + formatMoney(Math.round(tot / pieces * 100) / 100) + " ต่อ" + p.unit + " (เดิม ฿" + formatMoney(p.cost) + ")";
+            }
+            previewEl.textContent = txt;
+          };
+          amtInput.addEventListener("input", refreshPreview);
+          totalInput.addEventListener("input", refreshPreview);
+          if (unitSel) unitSel.addEventListener("change", refreshPreview);
+        }
 
         var noteInput = document.createElement("input");
         noteInput.className = "field";
@@ -798,12 +863,37 @@
     if (!amt || amt <= 0) return;
     var product = state.products.find(function (p) { return p.id === productId; });
     if (!product) return;
-    var delta = activeAdjust.type === "in" ? amt : -amt;
+
+    var isIn = activeAdjust.type === "in";
+    var pieces = amt, note = (noteInput.value || "").trim();
+    var newCost = null;
+    if (isIn) {
+      var unitSel = document.getElementById("adjustUnit");
+      var totalEl = document.getElementById("adjustTotal");
+      var buy = !!(unitSel && unitSel.value === "__buy__" && product.buyUnit && Number(product.packSize) > 0);
+      pieces = Math.round((buy ? amt * product.packSize : amt) * 1000) / 1000;
+      var total = totalEl ? Number(totalEl.value) : 0;
+      var autoNote = (buy ? "รับ " + amt + " " + product.buyUnit + " (= " + pieces + " " + product.unit + ")" : "");
+      if (total > 0 && pieces > 0) {
+        newCost = Math.round(total / pieces * 100) / 100;
+        autoNote += (autoNote ? " · " : "") + "ซื้อรวม ฿" + formatMoney(total) + " ทุนใหม่ ฿" + formatMoney(newCost) + "/" + product.unit;
+      }
+      note = [autoNote, note].filter(Boolean).join(" · ");
+    }
+
+    var delta = isIn ? pieces : -pieces;
     product.qty = Math.max(0, product.qty + delta);
     addHistory({
       id: uid(), kind: "stock", productId: product.id, productName: product.name,
-      type: activeAdjust.type, qty: amt, note: (noteInput.value || "").trim(), ts: Date.now(),
+      type: activeAdjust.type, qty: pieces, note: note, ts: Date.now(),
     });
+    if (newCost !== null) {
+      product.cost = newCost;
+      cart.forEach(function (c) { if (c.productId === product.id) c.cost = newCost; });
+      db.collection("products").doc(product.id).set({ cost: newCost }, { merge: true }).catch(function (err) {
+        console.error("อัปเดตต้นทุนล้มเหลว:", err);
+      });
+    }
     activeAdjust = null;
     saveState();
     syncProductQty(product.id, delta);
@@ -887,6 +977,8 @@
       low: Number(document.getElementById("fLow").value) || 0,
       barcode: document.getElementById("fBarcode").value.trim(),
       category: document.getElementById("fCategory").value.trim(),
+      buyUnit: document.getElementById("fBuyUnit").value.trim(),
+      packSize: Number(document.getElementById("fPack").value) || 0,
     };
     if (pendingProductImage) product.image = pendingProductImage;
     state.products.push(product);
@@ -905,6 +997,8 @@
     document.getElementById("fLow").value = "5";
     document.getElementById("fBarcode").value = "";
     document.getElementById("fCategory").value = "";
+    document.getElementById("fBuyUnit").value = "";
+    document.getElementById("fPack").value = "";
     customCategoryMode = false;
     document.getElementById("fImageInput").value = "";
     document.getElementById("fImagePreview").innerHTML = "";
@@ -2170,15 +2264,25 @@
     return rows;
   }
 
+  // ตัดวงเล็บและช่องว่างออกจากหัวคอลัมน์ เช่น "หน่วยซื้อ (ถาด/แพ็ค)" → "หน่วยซื้อ"
+  function normHeader(h) {
+    return String(h == null ? "" : h).replace(/\([^)]*\)|（[^）]*）/g, "").replace(/\s+/g, "").toLowerCase();
+  }
+
   var CSV_HEADERS = {
     name: ["ชื่อสินค้า", "ชื่อ", "name"],
+    size: ["ขนาด", "size"],
     unit: ["หน่วย", "หน่วยขาย", "unit"],
     qty: ["จำนวน", "คงเหลือ", "qty"],
-    cost: ["ราคาทุน", "ต้นทุน", "cost"],
+    cost: ["ราคาทุน", "ต้นทุน", "ต้นทุน/ชิ้น", "ราคาทุน/ชิ้น", "cost"],
     price: ["ราคาขาย", "ราคา", "price"],
     category: ["หมวดหมู่", "ประเภท", "category"],
     barcode: ["บาร์โค้ด", "รหัสบาร์โค้ด", "barcode"],
-    low: ["แจ้งเตือนเมื่อเหลือ", "จุดสั่งซื้อ", "low"]
+    low: ["แจ้งเตือนเมื่อเหลือ", "จุดสั่งซื้อ", "low"],
+    buyUnit: ["หน่วยซื้อ", "buyunit"],
+    pack: ["ชิ้นต่อ 1 หน่วยซื้อ", "ชิ้นต่อหน่วยซื้อ", "ชิ้นต่อแพ็ค", "pack"],
+    count: ["จำนวนยกมา", "จำนวนหน่วยซื้อ", "จำนวนซื้อ"],
+    total: ["ราคารวมยกมา", "ราคารวม", "ราคารวมที่ซื้อ"]
   };
 
   function toNum(v) {
@@ -2187,70 +2291,59 @@
   }
 
   // คืนค่า { items, errors, missingHeaders } จากข้อความ CSV
+  // รองรับทั้งไฟล์แบบเดิม (8 คอลัมน์) และตารางสต็อกที่มีหน่วยซื้อ/ชิ้นต่อแพ็ค/ราคารวม
   function readProductsFromCsv(text) {
     var rows = parseCsv(text);
     var result = { items: [], errors: [], missingHeaders: [] };
     if (rows.length < 2) { result.missingHeaders.push("ไฟล์ว่างหรือไม่มีข้อมูลสินค้า"); return result; }
-    var head = rows[0].map(function (h) { return h.trim().toLowerCase(); });
+
+    // หาแถวหัวคอลัมน์ (บางไฟล์มีแถวสรุปอยู่ด้านบน เช่น "รวมทั้งหมด 64 รายการ")
+    var hi = -1, nameAliases = CSV_HEADERS.name.map(normHeader);
+    for (var k = 0; k < Math.min(rows.length, 15); k++) {
+      var hh = rows[k].map(normHeader);
+      if (nameAliases.some(function (a) { return hh.indexOf(a) !== -1; })) { hi = k; break; }
+    }
+    if (hi === -1) { result.missingHeaders.push("ชื่อสินค้า"); return result; }
+
+    var head = rows[hi].map(normHeader);
     var col = {};
     Object.keys(CSV_HEADERS).forEach(function (key) {
       col[key] = -1;
       CSV_HEADERS[key].forEach(function (alias) {
-        var idx = head.indexOf(alias.toLowerCase());
+        var idx = head.indexOf(normHeader(alias));
         if (col[key] === -1 && idx !== -1) col[key] = idx;
       });
     });
-    if (col.name === -1) { result.missingHeaders.push("ชื่อสินค้า"); return result; }
     function cell(r, key) { return col[key] === -1 ? "" : String(r[col[key]] == null ? "" : r[col[key]]).trim(); }
+    function numOrZero(v) { return v === "" ? 0 : toNum(v); }
 
-    for (var i = 1; i < rows.length; i++) {
+    for (var i = hi + 1; i < rows.length; i++) {
       var r = rows[i], line = i + 1;
       var name = cell(r, "name");
       if (!name) { result.errors.push("แถว " + line + ": ไม่มีชื่อสินค้า"); continue; }
-      var qty = cell(r, "qty") === "" ? 0 : toNum(cell(r, "qty"));
-      var cost = cell(r, "cost") === "" ? 0 : toNum(cell(r, "cost"));
-      var price = cell(r, "price") === "" ? 0 : toNum(cell(r, "price"));
+      var size = cell(r, "size");
+      if (size && size !== "-" && name.indexOf(size) === -1) name = name + " " + size;
+
+      var pack = numOrZero(cell(r, "pack")), count = numOrZero(cell(r, "count")), total = numOrZero(cell(r, "total"));
+      var pieces = pack > 0 ? pack * (count > 0 ? count : 1) : 0; // จำนวนชิ้นที่ซื้อมาทั้งหมด
+      var qty = cell(r, "qty") === "" ? pieces : toNum(cell(r, "qty"));
+      var cost;
+      if (total > 0 && pieces > 0) cost = Math.round(total / pieces * 100) / 100; // ทุน/ชิ้น = ราคารวม ÷ จำนวนชิ้น
+      else cost = numOrZero(cell(r, "cost"));
+      var price = numOrZero(cell(r, "price"));
       var low = cell(r, "low") === "" ? 5 : toNum(cell(r, "low"));
-      if (isNaN(qty) || isNaN(cost) || isNaN(price) || isNaN(low) || qty < 0 || cost < 0 || price < 0) {
+      if (isNaN(qty) || isNaN(cost) || isNaN(price) || isNaN(low) || isNaN(pack) || isNaN(count) || isNaN(total) ||
+          qty < 0 || cost < 0 || price < 0 || pack < 0 || count < 0 || total < 0) {
         result.errors.push("แถว " + line + " (" + name + "): ตัวเลขไม่ถูกต้อง");
         continue;
       }
       result.items.push({
         name: name, unit: cell(r, "unit") || "ชิ้น", qty: qty, cost: cost, price: price,
-        low: low, barcode: cell(r, "barcode"), category: cell(r, "category"), line: line
+        low: low, barcode: cell(r, "barcode"), category: cell(r, "category"),
+        buyUnit: cell(r, "buyUnit"), packSize: pack > 0 ? pack : 0, line: line
       });
     }
     return result;
-  }
-
-  function closeImportDialog() { document.getElementById("importOverlay").classList.add("hidden"); }
-
-  function showImportDialog(title, bodyHtml, buttons) {
-    document.getElementById("importTitle").textContent = title;
-    document.getElementById("importBody").innerHTML = bodyHtml;
-    var box = document.getElementById("importActions");
-    box.innerHTML = "";
-    buttons.forEach(function (b) {
-      var btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = b.primary ? "btn-primary" : "btn-outline";
-      btn.style.cssText = "width:100%; margin-top:8px;";
-      btn.textContent = b.label;
-      btn.addEventListener("click", b.onClick);
-      box.appendChild(btn);
-    });
-    document.getElementById("importOverlay").classList.remove("hidden");
-  }
-
-  function escHtml(t) {
-    return String(t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; });
-  }
-
-  function findExistingProduct(item) {
-    var n = item.name.trim().toLowerCase();
-    return state.products.find(function (p) {
-      return (item.barcode && p.barcode && p.barcode === item.barcode) || p.name.trim().toLowerCase() === n;
-    });
   }
 
   function runProductImport(parsed, updateDuplicates) {
@@ -2264,6 +2357,8 @@
         existing.low = item.low;
         if (item.category) existing.category = item.category;
         if (item.barcode) existing.barcode = item.barcode;
+        if (item.buyUnit) existing.buyUnit = item.buyUnit;
+        if (item.packSize > 0) existing.packSize = item.packSize;
         ops.push(["products", existing]);
         updated++;
         return;
@@ -2272,6 +2367,8 @@
         id: uid(), name: item.name, unit: item.unit, qty: item.qty, cost: item.cost, price: item.price,
         low: item.low, barcode: item.barcode, category: item.category
       };
+      if (item.buyUnit) product.buyUnit = item.buyUnit;
+      if (item.packSize > 0) product.packSize = item.packSize;
       state.products.push(product);
       ops.push(["products", product]);
       if (product.qty > 0) {
@@ -2426,6 +2523,8 @@
     document.getElementById("ePrice").value = p.price;
     document.getElementById("eLow").value = p.low;
     document.getElementById("eBarcode").value = p.barcode || "";
+    document.getElementById("eBuyUnit").value = p.buyUnit || "";
+    document.getElementById("ePack").value = p.packSize > 0 ? p.packSize : "";
     document.getElementById("eCategory").value = p.category || "";
     document.getElementById("eError").textContent = "";
     editImage = undefined;
@@ -2460,7 +2559,9 @@
 
     var fields = {
       name: name, unit: document.getElementById("eUnit").value, cost: cost, price: price, low: low,
-      barcode: barcode, category: document.getElementById("eCategory").value.trim()
+      barcode: barcode, category: document.getElementById("eCategory").value.trim(),
+      buyUnit: document.getElementById("eBuyUnit").value.trim(),
+      packSize: Math.max(0, Number(document.getElementById("ePack").value) || 0)
     };
     var diff = qty - p.qty;
     Object.keys(fields).forEach(function (k) { p[k] = fields[k]; });

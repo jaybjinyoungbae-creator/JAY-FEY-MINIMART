@@ -16,7 +16,7 @@
   .header h1 { margin: 0; font-size: 18px; font-weight: 600; }
   .header p { margin: 4px 0 0; font-size: 13px; color: #D6CCF2; }
 
-  .content { padding: 12px 16px 140px; max-width: 480px; margin: 0 auto; }
+  .content { padding: 12px 16px 100px; max-width: 480px; margin: 0 auto; }
 
   .card { background: #FFFFFF; border: 1px solid #E6E1F2; border-radius: 12px; padding: 12px; margin-bottom: 10px; }
   .field { width: 100%; border: 1px solid #E6E1F2; border-radius: 8px; padding: 10px; margin-bottom: 8px; outline: none; }
@@ -28,7 +28,7 @@
   .product-stock { font-size: 11px; color: #8B84A3; }
 
   .qty-control { display: flex; align-items: center; gap: 8px; }
-  .qty-btn { width: 30px; height: 30px; border-radius: 8px; border: 1px solid #E6E1F2; background: #FAF9FC; font-size: 16px; }
+  .qty-btn { width: 30px; height: 30px; border-radius: 8px; border: 1px solid #E6E1F2; background: #FAF9FC; font-size: 16px; color: #6C5CE0; font-weight: 600; padding: 0; }
   .qty-btn:active { background: #EDEAFB; }
   .qty-val { min-width: 20px; text-align: center; font-size: 14px; }
 
@@ -62,9 +62,56 @@
   .qr-area { display: flex; justify-content: center; margin: 10px 0; }
 
   .status-banner { font-size: 12px; text-align: center; padding: 6px; border-radius: 8px; margin-bottom: 10px; }
+
+  /* ปุ่มตะกร้าลอยด้านบน (เห็นตลอด ไม่ต้องเลื่อนหน้า) */
+  .cart-fab {
+    position: fixed; top: calc(env(safe-area-inset-top, 0px) + 10px); right: 12px; z-index: 40;
+    width: 48px; height: 48px; border-radius: 50%; border: none; background: #FFFFFF; color: #6C5CE0;
+    box-shadow: 0 2px 10px rgba(36,31,51,0.28); display: flex; align-items: center; justify-content: center; padding: 0;
+  }
+  .cart-fab svg { width: 24px; height: 24px; }
+  .cart-fab .badge {
+    position: absolute; top: -4px; right: -4px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px;
+    background: #C1543F; color: #FFFFFF; font-size: 12px; font-weight: 600; display: flex; align-items: center; justify-content: center;
+  }
+  .cart-fab.bump { animation: fabBump 0.4s ease; }
+  @keyframes fabBump { 0% { transform: scale(1); } 40% { transform: scale(1.25); } 100% { transform: scale(1); } }
+
+  /* ป๊อปอัพเล็กๆ ตอนกดเพิ่มสินค้า */
+  .cart-toast {
+    position: fixed; top: calc(env(safe-area-inset-top, 0px) + 10px); left: 12px; right: 72px; z-index: 39;
+    background: #241F33; color: #FFFFFF; border-radius: 12px; padding: 10px 12px; display: flex; align-items: center; gap: 10px;
+    box-shadow: 0 4px 14px rgba(36,31,51,0.3); animation: toastIn 0.2s ease-out; max-width: 420px;
+  }
+  @keyframes toastIn { from { transform: translateY(-12px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+  .cart-toast .toast-ico { font-size: 22px; }
+  .cart-toast .toast-title { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cart-toast .toast-sub { font-size: 12px; color: #D6CCF2; }
+  .cart-toast .toast-go { font-size: 12px; color: #E8B84A; white-space: nowrap; }
+
+  .cart-bar-btn { display: flex; justify-content: space-between; align-items: center; max-width: 480px; margin: 0 auto; }
+
+  /* หน้าต่างตะกร้า (เลื่อนขึ้นมาจากด้านล่าง) */
+  .sheet-overlay { position: fixed; inset: 0; background: rgba(36,31,51,0.55); z-index: 45; display: flex; align-items: flex-end; justify-content: center; }
+  .sheet-box { background: #FFFFFF; width: 100%; max-width: 480px; max-height: 92vh; border-radius: 18px 18px 0 0; display: flex; flex-direction: column; animation: sheetUp 0.22s ease-out; }
+  @keyframes sheetUp { from { transform: translateY(40px); opacity: 0.6; } to { transform: translateY(0); opacity: 1; } }
+  .sheet-head { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px 8px; }
+  .sheet-title { font-size: 16px; font-weight: 600; }
+  .sheet-close { border: none; background: #F1EEFB; color: #6C5CE0; width: 32px; height: 32px; border-radius: 50%; font-size: 15px; padding: 0; }
+  .sheet-body { overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 0 16px 8px; flex: 1; }
+  .sheet-foot { padding: 10px 16px calc(14px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid #E6E1F2; }
+  .sheet-row { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid #F0EDF8; }
+  .sheet-line-total { min-width: 56px; text-align: right; font-size: 14px; font-weight: 600; }
+  .sheet-total { display: flex; justify-content: space-between; font-size: 17px; font-weight: 700; padding: 12px 0 2px; }
 </style>
 </head>
 <body>
+
+<button class="cart-fab" id="cartFab" aria-label="ดูตะกร้า">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2.5 3.5h2.7l2.3 11.2a1.5 1.5 0 0 0 1.5 1.2h8.6a1.5 1.5 0 0 0 1.5-1.1L21 7.5H6"/></svg>
+  <span class="badge hidden" id="cartBadge">0</span>
+</button>
+<div class="cart-toast hidden" id="cartToast"></div>
 
 <div class="header">
   <h1 id="shopTitle">สั่งของล่วงหน้า</h1>
@@ -80,6 +127,26 @@
     <div id="productList"></div>
   </div>
 
+</div>
+
+<div class="cart-bar" id="cartBar" style="display:none;">
+  <button class="btn-primary cart-bar-btn" id="openCartBtn">
+    <span>🛒 ดูตะกร้า · <span id="cartCount">0 รายการ</span></span>
+    <span id="cartTotal">฿0</span>
+  </button>
+</div>
+
+<!-- ตะกร้าสินค้า (เปิดจากปุ่มตะกร้าด้านบน หรือแถบด้านล่าง) -->
+<div class="sheet-overlay hidden" id="cartSheet">
+  <div class="sheet-box">
+    <div class="sheet-head">
+      <div class="sheet-title">🛒 ตะกร้าของคุณ</div>
+      <button class="sheet-close" id="closeCartBtn" aria-label="ปิด">✕</button>
+    </div>
+    <div class="sheet-body">
+      <div id="cartSheetItems"></div>
+      <div id="sheetCheckout">
+        <div class="sheet-total"><span>ยอดรวม</span><span id="sheetTotal" style="color:#6C5CE0;">฿0</span></div>
   <div id="deliveryForm">
     <div class="section-title">ข้อมูลจัดส่ง</div>
     <div class="card">
@@ -96,14 +163,13 @@
       <div id="payNote" style="font-size:12px; color:#8B84A3;">คนส่งจะเก็บเงินสดตอนถึงห้อง</div>
     </div>
   </div>
-</div>
-
-<div class="cart-bar" id="cartBar" style="display:none;">
-  <div class="cart-bar-row">
-    <span id="cartCount">0 รายการ</span>
-    <span class="cart-bar-total" id="cartTotal">฿0</span>
+      </div>
+    </div>
+    <div class="sheet-foot">
+      <button class="btn-primary" id="submitOrderBtn">ยืนยันสั่งซื้อ</button>
+      <button class="btn-outline" id="keepShoppingBtn" style="margin-top:8px;">เลือกสินค้าเพิ่ม</button>
+    </div>
   </div>
-  <button class="btn-primary" id="submitOrderBtn">ยืนยันสั่งซื้อ</button>
 </div>
 
 <!-- QR payment overlay -->
@@ -265,15 +331,12 @@
     });
   }
 
-  document.getElementById("productList").addEventListener("click", function (e) {
-    var btn = e.target.closest(".qty-btn");
-    if (!btn) return;
-    var id = btn.getAttribute("data-id");
+  function changeCartQty(id, act) {
     var product = products.find(function (p) { return p.id === id; });
-    if (!product) return;
+    if (!product) return false;
     var current = cart[id] || 0;
-    if (btn.getAttribute("data-act") === "plus") {
-      if (current + 1 > product.qty) return;
+    if (act === "plus") {
+      if (current + 1 > product.qty) return false;
       cart[id] = current + 1;
     } else {
       cart[id] = Math.max(0, current - 1);
@@ -281,7 +344,92 @@
     }
     renderProductList();
     renderCartBar();
+    return true;
+  }
+
+  document.getElementById("productList").addEventListener("click", function (e) {
+    var btn = e.target.closest(".qty-btn");
+    if (!btn) return;
+    var id = btn.getAttribute("data-id");
+    var act = btn.getAttribute("data-act");
+    if (changeCartQty(id, act) && act === "plus") {
+      var p = products.find(function (pp) { return pp.id === id; });
+      showCartToast(p ? p.name : "");
+    }
   });
+
+  document.getElementById("cartSheetItems").addEventListener("click", function (e) {
+    var btn = e.target.closest(".qty-btn");
+    if (!btn) return;
+    changeCartQty(btn.getAttribute("data-id"), btn.getAttribute("data-act"));
+  });
+
+  /* ---------------- ตะกร้า: ป๊อปอัพตอนกดเพิ่ม + ปุ่มลอยด้านบน + หน้าต่างตะกร้า ---------------- */
+  var toastTimer = null;
+  function showCartToast(name) {
+    var items = getCartItems();
+    var t = document.getElementById("cartToast");
+    t.innerHTML = '<span class="toast-ico">🛒</span>' +
+      '<div style="flex:1; min-width:0;"><div class="toast-title">เพิ่ม ' + escapeHtml(name) + ' แล้ว</div>' +
+      '<div class="toast-sub">ในตะกร้า ' + items.length + ' รายการ · ฿' + formatMoney(getCartTotal()) + '</div></div>' +
+      '<span class="toast-go">ดูตะกร้า ›</span>';
+    t.classList.remove("hidden");
+    t.style.animation = "none"; void t.offsetWidth; t.style.animation = ""; // เล่นแอนิเมชันใหม่ทุกครั้ง
+    var fab = document.getElementById("cartFab");
+    fab.classList.remove("bump"); void fab.offsetWidth; fab.classList.add("bump");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.classList.add("hidden"); }, 2600);
+  }
+  document.getElementById("cartToast").addEventListener("click", function () {
+    this.classList.add("hidden");
+    openCartSheet();
+  });
+
+  function renderCartSheet() {
+    var items = getCartItems();
+    var list = document.getElementById("cartSheetItems");
+    list.innerHTML = "";
+    var empty = items.length === 0;
+    document.getElementById("sheetCheckout").classList.toggle("hidden", empty);
+    document.getElementById("submitOrderBtn").classList.toggle("hidden", empty);
+    document.getElementById("keepShoppingBtn").textContent = empty ? "ไปเลือกสินค้า" : "เลือกสินค้าเพิ่ม";
+    if (empty) {
+      list.innerHTML = '<div class="empty-msg">ยังไม่มีสินค้าในตะกร้า<br>กด + ที่สินค้าเพื่อเลือกของครับ</div>';
+      return;
+    }
+    items.forEach(function (it) {
+      var p = products.find(function (pp) { return pp.id === it.productId; });
+      var row = document.createElement("div");
+      row.className = "sheet-row";
+      row.innerHTML =
+        (p && p.image ? '<img src="' + p.image + '" style="width:40px; height:40px; object-fit:cover; border-radius:8px; flex-shrink:0;" />' : '') +
+        '<div style="flex:1; min-width:0;"><div class="product-name">' + escapeHtml(it.name) + '</div>' +
+        '<div class="product-price">฿' + formatMoney(it.price) + ' / ' + escapeHtml(it.unit || "") + '</div></div>' +
+        '<div class="qty-control">' +
+          '<button class="qty-btn" data-act="minus" data-id="' + it.productId + '">−</button>' +
+          '<div class="qty-val">' + it.qty + '</div>' +
+          '<button class="qty-btn" data-act="plus" data-id="' + it.productId + '">+</button>' +
+        '</div>' +
+        '<div class="sheet-line-total">฿' + formatMoney(it.price * it.qty) + '</div>';
+      list.appendChild(row);
+    });
+    document.getElementById("sheetTotal").textContent = "฿" + formatMoney(getCartTotal());
+  }
+
+  function openCartSheet() {
+    renderCartSheet();
+    document.getElementById("cartSheet").classList.remove("hidden");
+    document.body.style.overflow = "hidden"; // ไม่ให้หน้าด้านหลังเลื่อนตอนเปิดตะกร้า
+  }
+  function closeCartSheet() {
+    document.getElementById("cartSheet").classList.add("hidden");
+    document.body.style.overflow = "";
+  }
+  document.getElementById("cartFab").addEventListener("click", openCartSheet);
+  document.getElementById("openCartBtn").addEventListener("click", openCartSheet);
+  document.getElementById("closeCartBtn").addEventListener("click", closeCartSheet);
+  document.getElementById("keepShoppingBtn").addEventListener("click", closeCartSheet);
+  document.getElementById("cartSheet").addEventListener("click", function (e) { if (e.target === this) closeCartSheet(); });
 
   function getCartItems() {
     return Object.keys(cart).map(function (id) {
@@ -297,6 +445,10 @@
   function renderCartBar() {
     var items = getCartItems();
     var bar = document.getElementById("cartBar");
+    var badge = document.getElementById("cartBadge");
+    badge.textContent = items.length;
+    badge.classList.toggle("hidden", items.length === 0);
+    if (!document.getElementById("cartSheet").classList.contains("hidden")) renderCartSheet();
     if (items.length === 0) { bar.style.display = "none"; return; }
     bar.style.display = "block";
     document.getElementById("cartCount").textContent = items.length + " รายการ";
@@ -389,8 +541,8 @@
     var room = document.getElementById("roomInput").value.trim();
     var phone = document.getElementById("phoneInput").value.trim();
     if (getCartItems().length === 0) return;
-    if (!room) { alert("กรุณากรอกเลขห้อง/ที่อยู่จัดส่ง"); return; }
-    if (!phone) { alert("กรุณากรอกเบอร์โทรติดต่อ"); return; }
+    if (!room) { alert("กรุณากรอกเลขห้อง/ที่อยู่จัดส่ง"); document.getElementById("roomInput").focus(); return; }
+    if (!phone) { alert("กรุณากรอกเบอร์โทรติดต่อ"); document.getElementById("phoneInput").focus(); return; }
 
     if (payMethod === "qr") {
       var total = getCartTotal();
@@ -465,6 +617,7 @@
       pendingSlipImage = null;
       document.getElementById("roomInput").value = "";
       document.getElementById("phoneInput").value = "";
+      closeCartSheet();
       renderProductList();
       renderCartBar();
       document.getElementById("trackLink").href = "track.html?id=" + orderId;

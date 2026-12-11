@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
-<title>สั่งของล่วงหน้า</title>
+<title>สั่งของล่วงหน้า / Order Ahead</title>
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body {
@@ -13,34 +13,49 @@
   }
   input, select, button { font-family: inherit; font-size: 15px; }
   .header { background: linear-gradient(135deg, #7A6CE0, #4F7FE0); color: #FAF9FC; padding: 20px 16px 22px; }
-  .header h1 { margin: 0; font-size: 18px; font-weight: 600; }
-  .header p { margin: 4px 0 0; font-size: 13px; color: #D6CCF2; }
+  .header h1 { margin: 0; font-size: 21px; font-weight: 600; }
+  .header p { margin: 4px 0 0; font-size: 14px; line-height: 1.5; color: #D6CCF2; }
 
-  .content { padding: 12px 16px 100px; max-width: 480px; margin: 0 auto; }
+  .content { padding: 12px 12px 110px; max-width: 560px; margin: 0 auto; }
 
   .card { background: #FFFFFF; border: 1px solid #E6E1F2; border-radius: 12px; padding: 12px; margin-bottom: 10px; }
   .field { width: 100%; border: 1px solid #E6E1F2; border-radius: 8px; padding: 10px; margin-bottom: 8px; outline: none; }
 
+  .product-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .group-head { grid-column: 1 / -1; font-size: 15px; font-weight: 600; color: #6C5CE0; margin: 10px 0 0; }
+  .pcard { background: #fff; border: 1px solid #E6E1F2; border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; }
+  .pcard .pimg { width: 100%; aspect-ratio: 1 / 1; object-fit: cover; background: #F1EEFB; display: block; }
+  .pcard .pimg.noimg { display: flex; align-items: center; justify-content: center; font-size: 46px; color: #C9C2E8; }
+  .pcard .pbody { padding: 10px; display: flex; flex-direction: column; flex: 1; }
+  .pcard .pname { font-size: 16px; font-weight: 600; line-height: 1.3; }
+  .pcard .pname-en { font-size: 14px; color: #6B6585; line-height: 1.3; margin-top: 2px; }
+  .pcard .pprice { font-size: 18px; font-weight: 700; color: #6C5CE0; margin-top: 6px; }
+  .pcard .pprice small { font-size: 12px; font-weight: 400; color: #8B84A3; }
+  .pcard .pstock { font-size: 12px; color: #8B84A3; margin-top: 2px; }
+  .pcard .qty-control { margin-top: auto; padding-top: 10px; justify-content: space-between; }
+  .pcard .qty-btn { width: 44px; height: 44px; font-size: 22px; }
+  .pcard .qty-val { font-size: 18px; font-weight: 600; }
+  .pcard.soldout { opacity: .55; }
   .product-row { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #F0EDF8; }
   .product-row:last-child { border-bottom: none; }
-  .product-name { font-size: 14px; font-weight: 500; }
-  .product-price { font-size: 13px; color: #6C5CE0; margin-top: 2px; }
+  .product-name { font-size: 16px; font-weight: 500; }
+  .product-price { font-size: 14px; color: #6C5CE0; margin-top: 2px; }
   .product-stock { font-size: 11px; color: #8B84A3; }
 
   .qty-control { display: flex; align-items: center; gap: 8px; }
-  .qty-btn { width: 30px; height: 30px; border-radius: 8px; border: 1px solid #E6E1F2; background: #FAF9FC; font-size: 16px; color: #6C5CE0; font-weight: 600; padding: 0; }
+  .qty-btn { width: 36px; height: 36px; border-radius: 8px; border: 1px solid #E6E1F2; background: #FAF9FC; font-size: 16px; color: #6C5CE0; font-weight: 600; padding: 0; }
   .qty-btn:active { background: #EDEAFB; }
   .qty-val { min-width: 20px; text-align: center; font-size: 14px; }
 
   .empty-msg { text-align: center; font-size: 14px; color: #8B84A3; padding: 30px 0; }
 
-  .section-title { font-size: 13px; font-weight: 600; color: #6C5CE0; margin: 16px 0 6px; }
+  .section-title { font-size: 15px; font-weight: 600; color: #6C5CE0; margin: 16px 0 6px; }
 
   .pay-toggle { display: flex; gap: 8px; margin-bottom: 8px; }
-  .pay-toggle button { flex: 1; padding: 10px; border-radius: 10px; border: 1px solid #E6E1F2; background: #FFFFFF; color: #8B84A3; font-size: 13px; }
+  .pay-toggle button { flex: 1; padding: 10px 6px; border-radius: 10px; border: 1px solid #E6E1F2; background: #FFFFFF; color: #8B84A3; font-size: 14px; line-height: 1.35; }
   .pay-toggle button.active { background: #6C5CE0; color: #FAF9FC; border-color: #6C5CE0; }
 
-  .btn-primary { background: #6C5CE0; color: #FAF9FC; border-radius: 10px; padding: 12px; font-size: 15px; font-weight: 500; width: 100%; border: none; }
+  .btn-primary { background: #6C5CE0; color: #FAF9FC; border-radius: 10px; padding: 14px; font-size: 16px; font-weight: 500; width: 100%; border: none; }
   .btn-primary:disabled { background: #C9C2E8; }
   .btn-outline { border: 1px solid #E6E1F2; background: transparent; border-radius: 10px; padding: 10px; font-size: 14px; width: 100%; }
 
@@ -115,23 +130,21 @@
 
 <div class="header">
   <h1 id="shopTitle">สั่งของล่วงหน้า</h1>
-  <p>เลือกสินค้า กรอกที่อยู่จัดส่ง แล้วรอร้านนำไปส่งที่ห้อง</p>
+  <p>เลือกสินค้า กรอกที่อยู่จัดส่ง แล้วรอร้านนำไปส่งที่ห้อง<br>Pick items, enter your room, and we'll deliver to your door.</p>
 </div>
 
 <div class="content">
-  <div id="connStatus" class="status-banner" style="background:#333; color:#ccc;">🔄 กำลังโหลดสินค้า...</div>
+  <div id="connStatus" class="status-banner" style="background:#333; color:#ccc;">🔄 กำลังโหลดสินค้า... / Loading products...</div>
 
   <div id="categoryChips" style="display:flex; gap:6px; overflow-x:auto; padding:2px 2px 10px;"></div>
 
-  <div class="card">
-    <div id="productList"></div>
-  </div>
+  <div id="productList" class="product-grid"></div>
 
 </div>
 
 <div class="cart-bar" id="cartBar" style="display:none;">
   <button class="btn-primary cart-bar-btn" id="openCartBtn">
-    <span>🛒 ดูตะกร้า · <span id="cartCount">0 รายการ</span></span>
+    <span>🛒 ดูตะกร้า / View cart · <span id="cartCount">0 รายการ</span></span>
     <span id="cartTotal">฿0</span>
   </button>
 </div>
@@ -140,34 +153,34 @@
 <div class="sheet-overlay hidden" id="cartSheet">
   <div class="sheet-box">
     <div class="sheet-head">
-      <div class="sheet-title">🛒 ตะกร้าของคุณ</div>
+      <div class="sheet-title">🛒 ตะกร้าของคุณ / Your cart</div>
       <button class="sheet-close" id="closeCartBtn" aria-label="ปิด">✕</button>
     </div>
     <div class="sheet-body">
       <div id="cartSheetItems"></div>
       <div id="sheetCheckout">
-        <div class="sheet-total"><span>ยอดรวม</span><span id="sheetTotal" style="color:#6C5CE0;">฿0</span></div>
+        <div class="sheet-total"><span>ยอดรวม / Total</span><span id="sheetTotal" style="color:#6C5CE0;">฿0</span></div>
   <div id="deliveryForm">
-    <div class="section-title">ข้อมูลจัดส่ง</div>
+    <div class="section-title">ข้อมูลจัดส่ง / Delivery</div>
     <div class="card">
-      <input id="roomInput" class="field" placeholder="เลขห้อง / ชื่อห้อง เช่น ตึก A ห้อง 305" />
-      <input id="phoneInput" class="field" type="tel" placeholder="เบอร์โทรติดต่อ" />
+      <input id="roomInput" class="field" placeholder="เลขห้อง / Room no. (เช่น A-305)" />
+      <input id="phoneInput" class="field" type="tel" placeholder="เบอร์โทร Phone number" />
     </div>
 
-    <div class="section-title">วิธีชำระเงิน (ชำระเต็มจำนวนก่อนจัดส่ง)</div>
+    <div class="section-title">วิธีชำระเงิน / Payment</div>
     <div class="card">
       <div class="pay-toggle">
-        <button id="payCashBtn" class="active">💵 เงินสด (จ่ายปลายทาง)</button>
-        <button id="payQrBtn">📱 สแกน QR จ่ายก่อน</button>
+        <button id="payCashBtn" class="active">💵 เงินสด (จ่ายปลายทาง)<br>Cash on delivery</button>
+        <button id="payQrBtn">📱 สแกน QR จ่ายก่อน<br>Pay by QR first</button>
       </div>
-      <div id="payNote" style="font-size:12px; color:#8B84A3;">คนส่งจะเก็บเงินสดตอนถึงห้อง</div>
+      <div id="payNote" style="font-size:13px; color:#8B84A3;">คนส่งจะเก็บเงินสดตอนถึงห้อง / Pay cash to the courier at your door</div>
     </div>
   </div>
       </div>
     </div>
     <div class="sheet-foot">
-      <button class="btn-primary" id="submitOrderBtn">ยืนยันสั่งซื้อ</button>
-      <button class="btn-outline" id="keepShoppingBtn" style="margin-top:8px;">เลือกสินค้าเพิ่ม</button>
+      <button class="btn-primary" id="submitOrderBtn">ยืนยันสั่งซื้อ / Place order</button>
+      <button class="btn-outline" id="keepShoppingBtn" style="margin-top:8px;">เลือกสินค้าเพิ่ม / Add more items</button>
     </div>
   </div>
 </div>
@@ -175,31 +188,31 @@
 <!-- QR payment overlay -->
 <div class="overlay hidden" id="qrOverlay">
   <div class="overlay-box">
-    <h3>สแกนจ่ายเงิน</h3>
-    <p>ยอดที่ต้องชำระ <b id="qrAmount">฿0</b></p>
+    <h3>สแกนจ่ายเงิน / Scan to pay</h3>
+    <p>ยอดที่ต้องชำระ / Amount due <b id="qrAmount">฿0</b></p>
     <div class="qr-area" id="qrCanvasArea"></div>
     <p id="qrMerchantName" style="margin-top:0;"></p>
 
     <div style="text-align:left; margin-top:12px;">
-      <div style="font-size:13px; font-weight:500; margin-bottom:6px;">แนบรูปสลิปการโอน (จำเป็น)</div>
+      <div style="font-size:13px; font-weight:500; margin-bottom:6px;">แนบรูปสลิปการโอน / Attach transfer slip (required)</div>
       <input type="file" accept="image/*" capture="environment" id="slipFileInput" class="field" style="padding:8px;" />
       <div id="slipPreviewArea" style="margin-top:6px;"></div>
     </div>
 
-    <button class="btn-primary" id="confirmPaidBtn" style="margin-top:10px;" disabled>✓ ฉันจ่ายเงินแล้ว ส่งออเดอร์</button>
-    <button class="btn-outline" id="cancelQrBtn" style="margin-top:8px;">ยกเลิก</button>
+    <button class="btn-primary" id="confirmPaidBtn" style="margin-top:10px;" disabled>✓ ฉันจ่ายเงินแล้ว ส่งออเดอร์ / I have paid</button>
+    <button class="btn-outline" id="cancelQrBtn" style="margin-top:8px;">ยกเลิก / Cancel</button>
   </div>
 </div>
 
 <!-- Order submitted overlay -->
 <div class="overlay hidden" id="doneOverlay">
   <div class="overlay-box">
-    <h3>✅ ส่งออเดอร์เรียบร้อย</h3>
-    <p id="doneMsg">ร้านได้รับออเดอร์ของคุณแล้ว รอสักครู่ทางร้านจะจัดของและนำไปส่งที่ห้องครับ</p>
+    <h3>✅ ส่งออเดอร์เรียบร้อย / Order sent</h3>
+    <p id="doneMsg">ร้านได้รับออเดอร์ของคุณแล้ว รอสักครู่ทางร้านจะจัดของและนำไปส่งที่ห้องครับ<br>The shop has received your order and will deliver to your room shortly.</p>
     <a id="trackLink" href="#" style="display:block;">
-      <button class="btn-primary" style="width:100%;">📦 ดูสถานะออเดอร์แบบเรียลไทม์</button>
+      <button class="btn-primary" style="width:100%;">📦 ดูสถานะออเดอร์ / Track your order</button>
     </a>
-    <button class="btn-outline" id="closeDoneBtn" style="margin-top:8px;">สั่งของเพิ่ม</button>
+    <button class="btn-outline" id="closeDoneBtn" style="margin-top:8px;">สั่งของเพิ่ม / Order more</button>
   </div>
 </div>
 
@@ -236,23 +249,36 @@
   }
 
   /* ---------------- Load shop settings (ชื่อร้าน / เบอร์พร้อมเพย์) ---------------- */
-  db.collection("settings").doc("shop").get().then(function (doc) {
+  var allProducts = [];
+  var settingsLoaded = false;
+  // สินค้าที่ร้านปิดไม่ให้ลูกค้าเห็น: ปิดทั้งหมวด (hiddenCategories) หรือปิดรายตัว (hideOnline)
+  // ถ้าร้านยังไม่เคยตั้งค่านี้ จะซ่อนหมวด "สุรา" ไว้ก่อนเสมอ
+  function isVisibleToCustomer(p) {
+    if (p.hideOnline) return false;
+    var hc = Array.isArray(shopSettings.hiddenCategories) ? shopSettings.hiddenCategories : ["สุรา"];
+    return hc.indexOf(p.category || "อื่นๆ") === -1;
+  }
+  function applyProducts() {
+    if (!settingsLoaded) return; // รอโหลดการตั้งค่าก่อน กันสินค้าที่ซ่อนไว้แวบขึ้นมา
+    products = allProducts.filter(function (p) { return p.qty > 0 && isVisibleToCustomer(p); });
+    renderProductList();
+    renderCartBar();
+  }
+  db.collection("settings").doc("shop").onSnapshot(function (doc) {
     if (doc.exists) {
       shopSettings = doc.data();
-      document.getElementById("shopTitle").textContent = "สั่งของล่วงหน้า - " + (shopSettings.shopName || "ร้านค้า");
+      document.getElementById("shopTitle").textContent = "สั่งของล่วงหน้า / Order - " + (shopSettings.shopName || "ร้านค้า");
     }
-  }).catch(function (err) { console.error("โหลดการตั้งค่าร้านล้มเหลว:", err); });
+    settingsLoaded = true;
+    applyProducts();
+  }, function (err) { console.error("โหลดการตั้งค่าร้านล้มเหลว:", err); settingsLoaded = true; applyProducts(); });
 
   /* ---------------- Load products realtime ---------------- */
   db.collection("products").onSnapshot(function (snapshot) {
-    products = [];
-    snapshot.forEach(function (doc) {
-      var p = doc.data();
-      if (p.qty > 0) products.push(p);
-    });
+    allProducts = [];
+    snapshot.forEach(function (doc) { allProducts.push(doc.data()); });
     setConnStatus("✅ เชื่อมต่อร้านค้าแล้ว", "#2E5A3E", "#8FE0A8");
-    renderProductList();
-    renderCartBar();
+    applyProducts();
   }, function (err) {
     setConnStatus("❌ โหลดสินค้าไม่สำเร็จ: " + err.message, "#5A2E2E", "#E08F8F");
   });
@@ -262,12 +288,12 @@
     var el = document.getElementById("productList");
     el.innerHTML = "";
     if (products.length === 0) {
-      el.innerHTML = '<div class="empty-msg">ตอนนี้ยังไม่มีสินค้าให้สั่งครับ</div>';
+      el.innerHTML = '<div class="empty-msg" style="grid-column:1/-1">ตอนนี้ยังไม่มีสินค้าให้สั่งครับ<br>No products available right now.</div>';
       return;
     }
     var visible = activeCategory === "all" ? products : products.filter(function (p) { return (p.category || "อื่นๆ") === activeCategory; });
     if (visible.length === 0) {
-      el.innerHTML = '<div class="empty-msg">ไม่มีสินค้าในหมวดนี้ครับ</div>';
+      el.innerHTML = '<div class="empty-msg" style="grid-column:1/-1">ไม่มีสินค้าในหมวดนี้ครับ<br>No products in this category.</div>';
       return;
     }
     var sorted = visible.slice().sort(function (a, b) {
@@ -281,30 +307,34 @@
       if (activeCategory === "all" && thisCategory !== lastCategory) {
         lastCategory = thisCategory;
         var groupHead = document.createElement("div");
-        groupHead.textContent = thisCategory;
-        groupHead.style.cssText = "font-size:12px; font-weight:600; color:#6C5CE0; margin:14px 0 2px;";
+        groupHead.textContent = catLabel(thisCategory);
+        groupHead.className = "group-head";
         el.appendChild(groupHead);
       }
       var qty = cart[p.id] || 0;
       var row = document.createElement("div");
-      row.className = "product-row";
+      row.className = "pcard" + (p.qty <= 0 ? " soldout" : "");
+      var unit = escapeHtml(p.unit || "");
       row.innerHTML =
-        (p.image ? '<img src="' + p.image + '" style="width:48px; height:48px; object-fit:cover; border-radius:8px; margin-right:10px; flex-shrink:0;" />' : '') +
-        '<div style="flex:1; min-width:0;">' +
-          '<div class="product-name">' + escapeHtml(p.name) + '</div>' +
-          '<div class="product-price">฿' + formatMoney(p.price) + ' / ' + escapeHtml(p.unit || "") + '</div>' +
-          '<div class="product-stock">เหลือ ' + p.qty + ' ' + escapeHtml(p.unit || "") + '</div>' +
-        '</div>' +
-        '<div class="qty-control">' +
-          '<button class="qty-btn" data-act="minus" data-id="' + p.id + '">−</button>' +
-          '<div class="qty-val">' + qty + '</div>' +
-          '<button class="qty-btn" data-act="plus" data-id="' + p.id + '">+</button>' +
+        (p.image ? '<img class="pimg" loading="lazy" src="' + p.image + '" alt="" />' : '<div class="pimg noimg">🛍️</div>') +
+        '<div class="pbody">' +
+          '<div class="pname">' + escapeHtml(p.name) + '</div>' +
+          (p.nameEn ? '<div class="pname-en">' + escapeHtml(p.nameEn) + '</div>' : '') +
+          '<div class="pprice">฿' + formatMoney(p.price) + ' <small>/ ' + unit + '</small></div>' +
+          '<div class="pstock">' + (p.qty > 0 ? 'เหลือ / Left: ' + p.qty : 'หมด / Sold out') + '</div>' +
+          '<div class="qty-control">' +
+            '<button class="qty-btn" data-act="minus" data-id="' + p.id + '">−</button>' +
+            '<div class="qty-val">' + qty + '</div>' +
+            '<button class="qty-btn" data-act="plus" data-id="' + p.id + '">+</button>' +
+          '</div>' +
         '</div>';
       el.appendChild(row);
     });
   }
 
   var activeCategory = "all";
+  var CAT_EN = { "เครื่องดื่ม": "Drinks", "ขนม": "Snacks", "อาหารแห้ง": "Dry food", "เครื่องปรุง": "Seasoning", "ของใช้": "Household", "ยาสามัญ": "Medicine", "สุรา": "Alcohol", "นม": "Dairy", "อื่นๆ": "Other" };
+  function catLabel(c) { return CAT_EN[c] ? c + " / " + CAT_EN[c] : c; }
 
   function renderCategoryChips() {
     var catSet = {};
@@ -317,8 +347,8 @@
     chipArea.innerHTML = "";
     all.forEach(function (c) {
       var chip = document.createElement("button");
-      chip.textContent = c === "all" ? "ทั้งหมด" : c;
-      chip.style.cssText = "white-space:nowrap; padding:6px 14px; border-radius:16px; border:1px solid #E6E1F2; font-size:13px; flex-shrink:0;" +
+      chip.textContent = c === "all" ? "ทั้งหมด / All" : catLabel(c);
+      chip.style.cssText = "white-space:nowrap; padding:8px 16px; border-radius:18px; border:1px solid #E6E1F2; font-size:15px; flex-shrink:0;" +
         (activeCategory === c ? "background:#6C5CE0; color:#fff; border-color:#6C5CE0;" : "background:#fff; color:#8B84A3;");
       chip.addEventListener("click", function () { activeCategory = c; renderProductList(); renderCartBar(); });
       chipArea.appendChild(chip);
@@ -372,7 +402,7 @@
     t.innerHTML = '<span class="toast-ico">🛒</span>' +
       '<div style="flex:1; min-width:0;"><div class="toast-title">เพิ่ม ' + escapeHtml(name) + ' แล้ว</div>' +
       '<div class="toast-sub">ในตะกร้า ' + items.length + ' รายการ · ฿' + formatMoney(getCartTotal()) + '</div></div>' +
-      '<span class="toast-go">ดูตะกร้า ›</span>';
+      '<span class="toast-go">ดูตะกร้า / Cart ›</span>';
     t.classList.remove("hidden");
     t.style.animation = "none"; void t.offsetWidth; t.style.animation = ""; // เล่นแอนิเมชันใหม่ทุกครั้ง
     var fab = document.getElementById("cartFab");
@@ -392,9 +422,9 @@
     var empty = items.length === 0;
     document.getElementById("sheetCheckout").classList.toggle("hidden", empty);
     document.getElementById("submitOrderBtn").classList.toggle("hidden", empty);
-    document.getElementById("keepShoppingBtn").textContent = empty ? "ไปเลือกสินค้า" : "เลือกสินค้าเพิ่ม";
+    document.getElementById("keepShoppingBtn").textContent = empty ? "ไปเลือกสินค้า / Browse items" : "เลือกสินค้าเพิ่ม / Add more items";
     if (empty) {
-      list.innerHTML = '<div class="empty-msg">ยังไม่มีสินค้าในตะกร้า<br>กด + ที่สินค้าเพื่อเลือกของครับ</div>';
+      list.innerHTML = '<div class="empty-msg">ยังไม่มีสินค้าในตะกร้า / Your cart is empty<br>กด + ที่สินค้าเพื่อเลือกของ / Tap + to add items</div>';
       return;
     }
     items.forEach(function (it) {
@@ -402,8 +432,8 @@
       var row = document.createElement("div");
       row.className = "sheet-row";
       row.innerHTML =
-        (p && p.image ? '<img src="' + p.image + '" style="width:40px; height:40px; object-fit:cover; border-radius:8px; flex-shrink:0;" />' : '') +
-        '<div style="flex:1; min-width:0;"><div class="product-name">' + escapeHtml(it.name) + '</div>' +
+        (p && p.image ? '<img src="' + p.image + '" style="width:64px; height:64px; object-fit:cover; border-radius:10px; flex-shrink:0;" />' : '') +
+        '<div style="flex:1; min-width:0;"><div class="product-name">' + escapeHtml(it.name) + '</div>' + (p && p.nameEn ? '<div style="font-size:13px;color:#6B6585;">' + escapeHtml(p.nameEn) + '</div>' : '') +
         '<div class="product-price">฿' + formatMoney(it.price) + ' / ' + escapeHtml(it.unit || "") + '</div></div>' +
         '<div class="qty-control">' +
           '<button class="qty-btn" data-act="minus" data-id="' + it.productId + '">−</button>' +
@@ -460,13 +490,13 @@
     payMethod = "cash";
     this.classList.add("active");
     document.getElementById("payQrBtn").classList.remove("active");
-    document.getElementById("payNote").textContent = "คนส่งจะเก็บเงินสดตอนถึงห้อง";
+    document.getElementById("payNote").textContent = "คนส่งจะเก็บเงินสดตอนถึงห้อง / Pay cash to the courier at your door";
   });
   document.getElementById("payQrBtn").addEventListener("click", function () {
     payMethod = "qr";
     this.classList.add("active");
     document.getElementById("payCashBtn").classList.remove("active");
-    document.getElementById("payNote").textContent = "ต้องสแกนจ่ายเต็มจำนวนก่อน ร้านถึงจะเริ่มจัดส่ง";
+    document.getElementById("payNote").textContent = "ต้องสแกนจ่ายเต็มจำนวนก่อน ร้านถึงจะเริ่มจัดส่ง / Full payment by QR is required before we deliver";
   });
 
   /* ---------------- PromptPay QR (คัดลอกวิธีสร้างจากแอปร้าน) ---------------- */
@@ -541,8 +571,8 @@
     var room = document.getElementById("roomInput").value.trim();
     var phone = document.getElementById("phoneInput").value.trim();
     if (getCartItems().length === 0) return;
-    if (!room) { alert("กรุณากรอกเลขห้อง/ที่อยู่จัดส่ง"); document.getElementById("roomInput").focus(); return; }
-    if (!phone) { alert("กรุณากรอกเบอร์โทรติดต่อ"); document.getElementById("phoneInput").focus(); return; }
+    if (!room) { alert("กรุณากรอกเลขห้อง / Please enter your room number"); document.getElementById("roomInput").focus(); return; }
+    if (!phone) { alert("กรุณากรอกเบอร์โทร / Please enter your phone number"); document.getElementById("phoneInput").focus(); return; }
 
     if (payMethod === "qr") {
       var total = getCartTotal();
@@ -572,7 +602,7 @@
   });
 
   document.getElementById("confirmPaidBtn").addEventListener("click", function () {
-    if (!pendingSlipImage) { alert("กรุณาแนบรูปสลิปการโอนก่อนกดยืนยันครับ"); return; }
+    if (!pendingSlipImage) { alert("กรุณาแนบรูปสลิปก่อนกดยืนยัน / Please attach your transfer slip first"); return; }
     document.getElementById("qrOverlay").classList.add("hidden");
     // หมายเหตุ: นี่คือลูกค้ากดยืนยันเองว่าจ่ายแล้ว ร้านยังต้องเช็คสลิป/ยอดเงินเข้าจริงอีกทีก่อนจัดส่ง
     submitOrder("qr", "รอร้านตรวจสอบสลิป");
@@ -585,7 +615,7 @@
     var total = getCartTotal();
     var submitBtn = document.getElementById("submitOrderBtn");
     submitBtn.disabled = true;
-    submitBtn.textContent = "กำลังส่งออเดอร์...";
+    submitBtn.textContent = "กำลังส่งออเดอร์... / Sending...";
 
     var orderId = db.collection("orders").doc().id;
     var order = {
@@ -626,7 +656,7 @@
       alert("ส่งออเดอร์ไม่สำเร็จ: " + err.message);
     }).finally(function () {
       submitBtn.disabled = false;
-      submitBtn.textContent = "ยืนยันสั่งซื้อ";
+      submitBtn.textContent = "ยืนยันสั่งซื้อ / Place order";
     });
   }
 

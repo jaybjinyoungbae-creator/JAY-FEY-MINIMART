@@ -127,6 +127,18 @@
   .paymethod-toggle { display: flex; border: 1px solid #E6E1F2; border-radius: 10px; overflow: hidden; margin-top: 8px; }
   .paymethod-toggle button { flex: 1; padding: 8px; font-size: 13px; background: #FFFFFF; color: #8B84A3; }
   .paymethod-toggle button.active { background: #6C5CE0; color: #FAF9FC; }
+
+  .login-overlay { position: fixed; inset: 0; z-index: 9999; background: #F5F3FC; display: flex; align-items: center; justify-content: center; padding: 20px; }
+  .login-overlay.hidden { display: none; }
+  .login-box { background: #fff; border-radius: 18px; padding: 24px 20px; width: 100%; max-width: 360px; box-shadow: 0 8px 30px rgba(108,92,224,.18); text-align: center; }
+  .login-box img { width: 72px; height: 72px; border-radius: 16px; }
+  .login-box h2 { margin: 10px 0 4px; font-size: 20px; color: #3b2f8f; }
+  .login-box p { margin: 0 0 14px; color: #777; font-size: 13px; }
+  .login-box input { width: 100%; box-sizing: border-box; padding: 12px; margin-bottom: 10px; border: 1px solid #D9D3F0; border-radius: 10px; font-size: 16px; }
+  .login-box button { width: 100%; padding: 13px; border: 0; border-radius: 10px; background: #6C5CE0; color: #fff; font-size: 16px; font-weight: 600; }
+  .login-box button:disabled { opacity: .6; }
+  .login-err { color: #D33; font-size: 13px; min-height: 18px; margin-bottom: 8px; }
+  .logout-btn { background: rgba(255,255,255,.2); color: #fff; border: 0; border-radius: 8px; padding: 6px 10px; font-size: 12px; margin-left: 6px; }
   .qr-overlay {
     position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 110;
     display: flex; align-items: center; justify-content: center; padding: 20px;
@@ -147,6 +159,48 @@
     animation: alertSlideDown 0.25s ease-out;
   }
   .alert-banner.ok { background: #3F8F6C; }
+
+  /* หน้าขาย: ปุ่มตะกร้าลอย + ป๊อปอัพ + แถบคิดเงิน + หน้าต่างตะกร้า */
+  .cart-fab {
+    position: fixed; top: calc(env(safe-area-inset-top, 0px) + 10px); right: 12px; z-index: 40;
+    width: 48px; height: 48px; border-radius: 50%; border: none; background: #FFFFFF; color: #6C5CE0;
+    box-shadow: 0 2px 10px rgba(36,31,51,0.28); display: flex; align-items: center; justify-content: center; padding: 0;
+  }
+  .cart-fab.hidden { display: none; }
+  .cart-fab svg { width: 24px; height: 24px; }
+  .cart-fab .badge {
+    position: absolute; top: -4px; right: -4px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px;
+    background: #C1543F; color: #FFFFFF; font-size: 12px; font-weight: 600; display: flex; align-items: center; justify-content: center;
+  }
+  .cart-fab .badge.hidden { display: none; }
+  .cart-fab.bump { animation: fabBump 0.4s ease; }
+  @keyframes fabBump { 0% { transform: scale(1); } 40% { transform: scale(1.25); } 100% { transform: scale(1); } }
+  .cart-toast {
+    position: fixed; top: calc(env(safe-area-inset-top, 0px) + 10px); left: 12px; right: 72px; z-index: 39;
+    background: #241F33; color: #FFFFFF; border-radius: 12px; padding: 10px 12px; display: flex; align-items: center; gap: 10px;
+    box-shadow: 0 4px 14px rgba(36,31,51,0.3); animation: toastIn 0.2s ease-out; max-width: 420px;
+  }
+  .cart-toast.hidden { display: none; }
+  @keyframes toastIn { from { transform: translateY(-12px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+  .cart-toast .toast-ico { font-size: 22px; }
+  .cart-toast .toast-title { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cart-toast .toast-sub { font-size: 12px; color: #D6CCF2; }
+  .cart-toast .toast-go { font-size: 12px; color: #E8B84A; white-space: nowrap; }
+  .checkout-bar { position: fixed; left: 0; right: 0; z-index: 29; padding: 8px 16px; background: #FFFFFF; border-top: 1px solid #E6E1F2; }
+  .checkout-bar.hidden { display: none; }
+  .checkout-btn {
+    display: flex; justify-content: space-between; align-items: center; width: 100%; max-width: 520px; margin: 0 auto;
+    background: #6C5CE0; color: #FAF9FC; border-radius: 10px; padding: 12px 14px; font-size: 15px; font-weight: 500;
+  }
+  .sheet-overlay { position: fixed; inset: 0; background: rgba(36,31,51,0.55); z-index: 60; display: flex; align-items: flex-end; justify-content: center; }
+  .sheet-overlay.hidden { display: none; }
+  .sheet-box { background: #FFFFFF; width: 100%; max-width: 520px; max-height: 92vh; border-radius: 18px 18px 0 0; display: flex; flex-direction: column; animation: sheetUp 0.22s ease-out; }
+  @keyframes sheetUp { from { transform: translateY(40px); opacity: 0.6; } to { transform: translateY(0); opacity: 1; } }
+  .sheet-head { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px 8px; }
+  .sheet-title { font-size: 16px; font-weight: 600; }
+  .sheet-close { border: none; background: #F1EEFB; color: #6C5CE0; width: 32px; height: 32px; border-radius: 50%; font-size: 15px; padding: 0; }
+  .sheet-body { overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 0 16px 8px; flex: 1; }
+  .sheet-foot { padding: 10px 16px calc(14px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid #E6E1F2; }
   @keyframes alertSlideDown { from { transform: translateY(-16px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
   .tabbar button { position: relative; }
   .tab-badge {
@@ -171,10 +225,22 @@
 
 <div class="alert-banner-area" id="alertBannerArea"></div>
 
+<div id="loginOverlay" class="login-overlay">
+  <form class="login-box" id="loginForm">
+    <img src="icon-192.png" alt="" />
+    <h2>เข้าสู่ระบบร้าน</h2>
+    <p>สำหรับเจ้าของร้านเท่านั้น</p>
+    <input id="loginEmail" type="email" placeholder="อีเมล" autocomplete="username" />
+    <input id="loginPass" type="password" placeholder="รหัสผ่าน" autocomplete="current-password" />
+    <div class="login-err" id="loginErr"></div>
+    <button type="submit" id="loginBtn">เข้าสู่ระบบ</button>
+  </form>
+</div>
 <div class="header">
   <div class="header-top">
     <img src="icon-192.png" alt="" class="header-logo" />
     <input id="shopNameInput" class="shop-name-input" placeholder="ชื่อร้าน" />
+    <button class="logout-btn" id="logoutBtn" type="button">ออกจากระบบ</button>
   </div>
   <div class="stats-row">
     <div><div class="label">มูลค่าสต็อก</div><div class="value" id="statValue">฿0</div></div>
@@ -201,30 +267,6 @@
       <div id="sellProductList"></div>
     </div>
 
-    <div class="card" style="margin-top:8px;">
-      <div class="section-title">ตะกร้า</div>
-      <div id="cartList"></div>
-      <div id="cartEmptyMsg" class="empty-msg" style="padding:16px 0;">ยังไม่มีสินค้าในตะกร้า</div>
-
-      <div id="cartTotals" class="hidden">
-        <div class="cart-total-row"><span>ยอดรวม</span><span id="cartTotal">฿0</span></div>
-
-        <div class="paymethod-toggle">
-          <button id="payCashBtn" class="active">เงินสด</button>
-          <button id="payQrBtn">พร้อมเพย์ (QR)</button>
-        </div>
-
-        <div id="cashPayBlock">
-          <input id="cashReceived" type="number" class="field" placeholder="รับเงินมา (บาท)" style="margin-top:8px;" />
-          <div class="change-display" id="changeDisplay"></div>
-          <button class="btn-primary" id="completeSaleBtn" style="margin-top:8px;">✓ บันทึกการขาย</button>
-        </div>
-
-        <div id="qrPayBlock" class="hidden" style="margin-top:8px;">
-          <button class="btn-primary" id="showQrBtn" style="background:#4F7FE0;">📱 แสดง QR ให้ลูกค้าสแกน</button>
-        </div>
-      </div>
-    </div>
   </div>
 
   <!-- ===== PRODUCTS TAB ===== -->
@@ -314,13 +356,16 @@
       <div id="expenseList"></div>
     </div>
 
-    <button class="settings-toggle-link" id="toggleSettingsBtn">⚙ ตั้งค่าเบอร์พร้อมเพย์ / ชื่อร้าน</button>
+    <button class="settings-toggle-link" id="toggleSettingsBtn">⚙ ตั้งค่าร้าน (พร้อมเพย์ / ซ่อนหมวดจากลูกค้า)</button>
     <div class="card hidden" id="paySettingsForm" style="margin-top:4px;">
       <div class="manual-label">เบอร์พร้อมเพย์ของร้าน</div>
       <input id="promptpayIdInput" class="field" placeholder="เช่น 0812345678" />
       <div class="manual-label">ชื่อบัญชีพร้อมเพย์ (แสดงใน QR)</div>
       <input id="merchantNameInput" class="field" placeholder="ชื่อ-นามสกุลเจ้าของบัญชี" />
       <button class="btn-primary" id="savePaySettingsBtn">บันทึกการตั้งค่า</button>
+      <div class="manual-label" style="margin-top:14px;">ซ่อนหมวดนี้จากหน้าสั่งของลูกค้า (แตะเพื่อเปิด/ปิด — บันทึกทันที)</div>
+      <div id="hiddenCatChips" class="form-chips"></div>
+      <div style="font-size:12px;color:#8B84A3;">หมวดที่ซ่อนไว้ ลูกค้าจะไม่เห็นเลย แต่คุณยังเห็นและขายหน้าร้านได้ตามปกติ</div>
     </div>
   </div>
 
@@ -389,12 +434,61 @@
   </div>
 </div>
 
+<!-- ===== ปุ่มตะกร้าลอย / แถบคิดเงิน / ป๊อปอัพตอนเพิ่มสินค้า (หน้าขาย) ===== -->
+<button class="cart-fab hidden" id="cartFab" aria-label="ดูตะกร้า">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2.5 3.5h2.7l2.3 11.2a1.5 1.5 0 0 0 1.5 1.2h8.6a1.5 1.5 0 0 0 1.5-1.1L21 7.5H6"/></svg>
+  <span class="badge hidden" id="cartBadge">0</span>
+</button>
+<div class="cart-toast hidden" id="cartToast"></div>
+<div class="checkout-bar hidden" id="checkoutBar">
+  <button class="checkout-btn" id="openCartBtn">
+    <span>🛒 ตะกร้า · <span id="barCount">0 รายการ</span></span>
+    <span>คิดเงิน ฿<span id="barTotal">0</span> ›</span>
+  </button>
+</div>
+<div class="sheet-overlay hidden" id="cartSheet">
+  <div class="sheet-box">
+    <div class="sheet-head">
+      <div class="sheet-title">🛒 ตะกร้า / คิดเงิน</div>
+      <button class="sheet-close" id="closeCartBtn" aria-label="ปิด">✕</button>
+    </div>
+    <div class="sheet-body">
+      <div id="cartList"></div>
+      <div id="cartEmptyMsg" class="empty-msg" style="padding:16px 0;">ยังไม่มีสินค้าในตะกร้า</div>
+
+      <div id="cartTotals" class="hidden">
+        <div class="cart-total-row"><span>ยอดรวม</span><span id="cartTotal">฿0</span></div>
+
+        <div class="paymethod-toggle">
+          <button id="payCashBtn" class="active">เงินสด</button>
+          <button id="payQrBtn">พร้อมเพย์ (QR)</button>
+        </div>
+
+        <div id="cashPayBlock">
+          <input id="cashReceived" type="number" class="field" placeholder="รับเงินมา (บาท)" style="margin-top:8px;" />
+          <div class="change-display" id="changeDisplay"></div>
+          <button class="btn-primary" id="completeSaleBtn" style="margin-top:8px;">✓ บันทึกการขาย</button>
+        </div>
+
+        <div id="qrPayBlock" class="hidden" style="margin-top:8px;">
+          <button class="btn-primary" id="showQrBtn" style="background:#4F7FE0;">📱 แสดง QR ให้ลูกค้าสแกน</button>
+        </div>
+      </div>
+    </div>
+    <div class="sheet-foot">
+      <button class="btn-outline" id="keepSellingBtn" style="width:100%;">เลือกสินค้าเพิ่ม</button>
+    </div>
+  </div>
+</div>
+
 <!-- ===== Edit product dialog ===== -->
 <div class="qr-overlay hidden" id="editOverlay">
   <div class="qr-card" style="max-width:400px; text-align:left; max-height:90vh; overflow-y:auto;">
     <div class="section-title">แก้ไขสินค้า</div>
     <div class="manual-label">ชื่อสินค้า</div>
     <input id="eName" class="field" />
+    <div class="manual-label">ชื่อภาษาอังกฤษ (ไม่บังคับ — แสดงให้ลูกค้าต่างชาติเห็นในหน้าสั่งของ)</div>
+    <input id="eNameEn" class="field" placeholder="e.g. Coca-Cola 325 ml" />
     <div class="row-labels"><span>หน่วยนับ</span><span>จำนวนคงเหลือ</span></div>
     <div class="row">
       <select id="eUnit" class="field"><option>ชิ้น</option><option>ถุง</option><option>ขวด</option><option>กล่อง</option><option>แพ็ค</option><option>กระป๋อง</option><option>ห่อ</option><option>ถ้วย</option><option>แผง</option><option>ม้วน</option><option>ก้อน</option><option>ซอง</option></select>
@@ -419,6 +513,10 @@
       <input id="eExpiry" type="date" class="field" />
       <button type="button" id="eExpiryClear" class="btn-outline" style="flex:0 0 auto; width:auto; padding:8px 14px; margin-bottom:8px;">ล้างวัน</button>
     </div>
+    <label style="display:flex;align-items:center;gap:8px;margin:4px 0 10px;font-size:14px;">
+      <input type="checkbox" id="eHideOnline" style="width:20px;height:20px;" />
+      <span>🚫 ซ่อนสินค้านี้จากหน้าสั่งของลูกค้า</span>
+    </label>
     <div class="manual-label">หมวดหมู่ (แตะเพื่อเลือก)</div>
     <div id="editCategoryChips" class="form-chips"></div>
     <input id="eCategory" class="field hidden" placeholder="พิมพ์ชื่อหมวดใหม่" />
@@ -484,6 +582,7 @@
 <!-- Firebase (compat SDK ใช้ global "firebase" object ไม่ต้องใช้ type="module") -->
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script>
   var firebaseConfig = {
     apiKey: "AIzaSyBnh8E_mFq71KB44_Zg8gzWRqQUwgvjIHs",
@@ -579,7 +678,7 @@
     if (soon > 0) showAlertBanner("มีสินค้าจะหมดอายุภายใน 7 วัน " + soon + " รายการ");
   }
 
-  var state = { shopName: "ร้านชำของฉัน", products: [], history: [], sales: [], expenses: [], promptpayId: "0930145537", merchantName: "นราวิชญ์ ศรีจันทร์กาศ" };
+  var state = { shopName: "ร้านชำของฉัน", products: [], history: [], sales: [], expenses: [], promptpayId: "0930145537", merchantName: "นราวิชญ์ ศรีจันทร์กาศ", hiddenCategories: ["สุรา"] };
   var tab = "sell";
   var activeAdjust = null; // { id, type }  (Products tab)
   var cart = []; // { productId, name, unit, price, cost, qty, stockQty }
@@ -598,6 +697,7 @@
         state.expenses = data.expenses || [];
         state.promptpayId = data.promptpayId || state.promptpayId;
         state.merchantName = data.merchantName || state.merchantName;
+        if (Array.isArray(data.hiddenCategories)) state.hiddenCategories = data.hiddenCategories;
       }
     } catch (e) {}
   }
@@ -1107,7 +1207,7 @@
       var inCart = cart.find(function (c) { return c.productId === p.id; });
       if (inCart && inCart.qty >= p.qty) btn.disabled = true;
       if (sellExp && sellExp.level === "expired") btn.disabled = true;
-      btn.onclick = function () { addToCart(p, 1); };
+      btn.onclick = function () { if (addToCart(p, 1) === "ok") showCartToast(p.name); };
       row.appendChild(info);
       row.appendChild(btn);
       listEl.appendChild(row);
@@ -1115,6 +1215,7 @@
   }
 
   function renderCart() {
+    renderCartLauncher();
     var listEl = document.getElementById("cartList");
     var emptyEl = document.getElementById("cartEmptyMsg");
     var totalsEl = document.getElementById("cartTotals");
@@ -1236,13 +1337,62 @@
     document.getElementById("cashPayBlock").classList.remove("hidden");
     document.getElementById("qrPayBlock").classList.add("hidden");
     saveState();
+    closeCartSheet();
     renderAll();
+    showAlertBanner("บันทึกการขายแล้ว ฿" + formatMoney(total), "ok");
     lowStockProducts.forEach(function (p) { alertLowStock(p); });
   }
 
   function renderSellTab() {
     renderSellProductList();
     renderCart();
+  }
+
+  /* ---------------- หน้าขาย: ปุ่มตะกร้าลอย / แถบคิดเงิน / ป๊อปอัพ / หน้าต่างตะกร้า ---------------- */
+  function cartTotalAmount() { return cart.reduce(function (sum, c) { return sum + c.price * c.qty; }, 0); }
+
+  function renderCartLauncher() {
+    var onSell = tab === "sell";
+    var n = cart.length;
+    document.getElementById("cartFab").classList.toggle("hidden", !onSell);
+    var badge = document.getElementById("cartBadge");
+    badge.textContent = n;
+    badge.classList.toggle("hidden", n === 0);
+    var showBar = onSell && n > 0;
+    var bar = document.getElementById("checkoutBar");
+    bar.classList.toggle("hidden", !showBar);
+    document.getElementById("barCount").textContent = n + " รายการ";
+    document.getElementById("barTotal").textContent = formatMoney(cartTotalAmount());
+    if (showBar) bar.style.bottom = document.querySelector(".tabbar").offsetHeight + "px"; // วางเหนือแท็บเมนูล่างพอดี
+    document.querySelector(".content").style.paddingBottom = showBar ? "150px" : "";
+    if (!onSell) { closeCartSheet(); document.getElementById("cartToast").classList.add("hidden"); }
+  }
+
+  var cartToastTimer = null;
+  function showCartToast(name) {
+    var t = document.getElementById("cartToast");
+    t.innerHTML = '<span class="toast-ico">🛒</span>' +
+      '<div style="flex:1; min-width:0;"><div class="toast-title">เพิ่ม ' + escHtml(name) + ' แล้ว</div>' +
+      '<div class="toast-sub">ในตะกร้า ' + cart.length + ' รายการ · ฿' + formatMoney(cartTotalAmount()) + '</div></div>' +
+      '<span class="toast-go">คิดเงิน ›</span>';
+    t.classList.remove("hidden");
+    t.style.animation = "none"; void t.offsetWidth; t.style.animation = "";
+    var fab = document.getElementById("cartFab");
+    fab.classList.remove("bump"); void fab.offsetWidth; fab.classList.add("bump");
+    clearTimeout(cartToastTimer);
+    cartToastTimer = setTimeout(function () { t.classList.add("hidden"); }, 2200);
+  }
+
+  function openCartSheet() {
+    document.getElementById("cartToast").classList.add("hidden");
+    document.getElementById("cartSheet").classList.remove("hidden");
+    document.body.style.overflow = "hidden"; // ไม่ให้หน้ารายการสินค้าด้านหลังเลื่อนตอนคิดเงิน
+  }
+  function closeCartSheet() {
+    document.getElementById("cartSheet").classList.add("hidden");
+    document.body.style.overflow = "";
+    var a = document.activeElement;
+    if (a && a.closest && a.closest("#cartSheet")) a.blur(); // ปิดแล้วให้เครื่องยิงบาร์โค้ดใช้งานต่อได้
   }
 
   /* ---------------- PromptPay QR payment ---------------- */
@@ -1522,6 +1672,7 @@
     document.getElementById("tabBtnSummary").classList.toggle("active", tab === "summary");
     document.getElementById("tabBtnHistory").classList.toggle("active", tab === "history");
     document.getElementById("tabBtnOrders").classList.toggle("active", tab === "orders");
+    renderCartLauncher();
   }
 
   /* ---------------- Barcode scanning (shared modal) ---------------- */
@@ -1709,6 +1860,12 @@
   document.getElementById("scanForSellBtn").addEventListener("click", function () { openScanner("pos"); });
   document.getElementById("cashReceived").addEventListener("input", updateChangeDisplay);
   document.getElementById("completeSaleBtn").addEventListener("click", function () { completeSale("cash"); });
+  document.getElementById("cartFab").addEventListener("click", openCartSheet);
+  document.getElementById("openCartBtn").addEventListener("click", openCartSheet);
+  document.getElementById("cartToast").addEventListener("click", openCartSheet);
+  document.getElementById("closeCartBtn").addEventListener("click", closeCartSheet);
+  document.getElementById("keepSellingBtn").addEventListener("click", closeCartSheet);
+  document.getElementById("cartSheet").addEventListener("click", function (e) { if (e.target === this) closeCartSheet(); });
   document.getElementById("payCashBtn").addEventListener("click", function () {
     payMethod = "cash";
     document.getElementById("payCashBtn").classList.add("active");
@@ -1821,6 +1978,7 @@
     var form = document.getElementById("paySettingsForm");
     var isHidden = form.classList.contains("hidden");
     if (isHidden) {
+      renderHiddenCatChips();
       document.getElementById("promptpayIdInput").value = state.promptpayId || "";
       document.getElementById("merchantNameInput").value = state.merchantName || "";
     }
@@ -1878,11 +2036,38 @@
     });
   }
 
+  function renderHiddenCatChips() {
+    var area = document.getElementById("hiddenCatChips");
+    if (!area) return;
+    var list = DEFAULT_CATEGORIES.slice();
+    getAllCategories().forEach(function (c) { if (list.indexOf(c) === -1) list.push(c); });
+    var hidden = state.hiddenCategories || [];
+    area.innerHTML = "";
+    list.forEach(function (c) {
+      var off = hidden.indexOf(c) !== -1;
+      var chip = document.createElement("button");
+      chip.type = "button";
+      chip.className = "form-chip" + (off ? " selected" : "");
+      chip.textContent = (off ? "🚫 ซ่อนอยู่ · " : "👁 แสดง · ") + c;
+      chip.addEventListener("click", function () {
+        var h = state.hiddenCategories || [];
+        var i = h.indexOf(c);
+        if (i === -1) h.push(c); else h.splice(i, 1);
+        state.hiddenCategories = h;
+        saveState();
+        syncShopSettings();
+        renderHiddenCatChips();
+      });
+      area.appendChild(chip);
+    });
+  }
+
   function syncShopSettings() {
     db.collection("settings").doc("shop").set({
       shopName: state.shopName || "",
       promptpayId: state.promptpayId || "",
-      merchantName: state.merchantName || ""
+      merchantName: state.merchantName || "",
+      hiddenCategories: state.hiddenCategories || []
     }).catch(function (err) {
       console.error("sync ตั้งค่าร้านล้มเหลว:", err);
     });
@@ -2198,6 +2383,8 @@
       if (d.shopName) state.shopName = d.shopName;
       if (d.promptpayId !== undefined) state.promptpayId = d.promptpayId;
       if (d.merchantName !== undefined) state.merchantName = d.merchantName;
+      if (Array.isArray(d.hiddenCategories)) state.hiddenCategories = d.hiddenCategories;
+      renderHiddenCatChips();
       var nameInput = document.getElementById("shopNameInput");
       if (nameInput && document.activeElement !== nameInput) nameInput.value = state.shopName;
       saveState();
@@ -2601,6 +2788,8 @@
       var extra = document.createElement("option"); extra.textContent = p.unit; unitSel.appendChild(extra);
     }
     document.getElementById("eName").value = p.name || "";
+    document.getElementById("eNameEn").value = p.nameEn || "";
+    document.getElementById("eHideOnline").checked = !!p.hideOnline;
     unitSel.value = p.unit || "ชิ้น";
     document.getElementById("eQty").value = p.qty;
     document.getElementById("eCost").value = p.cost;
@@ -2641,7 +2830,7 @@
     if (owner) { err.textContent = "บาร์โค้ดนี้ใช้กับ \"" + owner.name + "\" อยู่แล้ว"; return; }
 
     var fields = {
-      name: name, unit: document.getElementById("eUnit").value, cost: cost, price: price, low: low,
+      name: name, nameEn: document.getElementById("eNameEn").value.trim(), hideOnline: document.getElementById("eHideOnline").checked, unit: document.getElementById("eUnit").value, cost: cost, price: price, low: low,
       barcode: barcode, category: document.getElementById("eCategory").value.trim(),
       expiry: document.getElementById("eExpiry").value || ""
     };
@@ -2674,10 +2863,39 @@
   loadState();
   document.getElementById("shopNameInput").value = state.shopName;
   renderAll();
-  initProductsSync();
-  initOrdersSync();
-  initLogSync();
-  initSettingsSync();
+  var syncStarted = false;
+  var loginOverlay = document.getElementById("loginOverlay");
+  firebase.auth().onAuthStateChanged(function (user) {
+    if (user) {
+      loginOverlay.classList.add("hidden");
+      if (!syncStarted) {
+        syncStarted = true;
+        initProductsSync();
+        initOrdersSync();
+        initLogSync();
+        initSettingsSync();
+      }
+    } else {
+      if (syncStarted) { location.reload(); return; } // ออกจากระบบ: ล้างการเชื่อมต่อเดิมทั้งหมด
+      loginOverlay.classList.remove("hidden");
+    }
+  });
+  document.getElementById("loginForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var btn = document.getElementById("loginBtn"), err = document.getElementById("loginErr");
+    var em = document.getElementById("loginEmail").value.trim(), pw = document.getElementById("loginPass").value;
+    if (!em || !pw) { err.textContent = "กรอกอีเมลและรหัสผ่านก่อนครับ"; return; }
+    err.textContent = ""; btn.disabled = true; btn.textContent = "กำลังเข้าสู่ระบบ...";
+    firebase.auth().signInWithEmailAndPassword(em, pw).catch(function (ex) {
+      var c = ex && ex.code || "";
+      err.textContent = (c === "auth/network-request-failed") ? "ต่ออินเทอร์เน็ตไม่ได้ ลองใหม่อีกครั้ง"
+        : (c === "auth/too-many-requests") ? "ลองหลายครั้งเกินไป รอสักครู่แล้วลองใหม่"
+        : "อีเมลหรือรหัสผ่านไม่ถูกต้อง";
+    }).then(function () { btn.disabled = false; btn.textContent = "เข้าสู่ระบบ"; });
+  });
+  document.getElementById("logoutBtn").addEventListener("click", function () {
+    if (confirm("ออกจากระบบใช่ไหมครับ?")) firebase.auth().signOut();
+  });
 
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", function () {

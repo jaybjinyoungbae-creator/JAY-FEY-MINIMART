@@ -323,8 +323,13 @@
     <div class="card shadow">
       <div class="summary-toggle">
         <button id="rangeTodayBtn" class="active">วันนี้</button>
+        <button id="rangeDayBtn">เลือกวัน</button>
+        <button id="rangeMonthBtn">เดือน</button>
         <button id="rangeAllBtn">ทั้งหมด</button>
       </div>
+      <input id="summaryDayInput" type="date" class="field hidden" style="margin-top:8px;" />
+      <input id="summaryMonthInput" type="month" class="field hidden" style="margin-top:8px;" />
+      <div id="summaryRangeLabel" style="font-size:13px;color:#8B84A3;margin:8px 0;"></div>
       <div class="summary-grid">
         <div class="summary-box"><div class="label">รายรับจากการขาย</div><div class="value" id="sumRevenue" style="color:#3F8F6C;">฿0</div></div>
         <div class="summary-box"><div class="label">ต้นทุนที่ขายไป</div><div class="value" id="sumCost">฿0</div></div>
@@ -342,12 +347,46 @@
       </div>
     </div>
 
+    <div class="card shadow" id="drawerCard" style="margin-top:8px;">
+      <div class="section-title">💰 เงินสดในเก๊ะ / เงินทอน</div>
+      <div id="drawerBalance" style="font-size:30px;font-weight:700;color:#3b2f8f;">—</div>
+      <div id="drawerSub" style="font-size:13px;color:#8B84A3;margin:2px 0 10px;"></div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;">
+        <button class="btn-outline" data-dmode="open" style="width:auto;padding:8px 10px;font-size:13px;">⚙ ตั้งเงินตั้งต้น</button>
+        <button class="btn-outline" data-dmode="in" style="width:auto;padding:8px 10px;font-size:13px;">➕ ใส่เงินเพิ่ม</button>
+        <button class="btn-outline" data-dmode="out" style="width:auto;padding:8px 10px;font-size:13px;">➖ เอาเงินออก</button>
+        <button class="btn-outline" data-dmode="count" style="width:auto;padding:8px 10px;font-size:13px;">🧮 นับเงิน</button>
+      </div>
+      <div id="drawerForm" class="hidden" style="margin-top:10px;">
+        <div class="manual-label" id="drawerFormLabel"></div>
+        <input id="drawerAmount" type="number" inputmode="decimal" class="field" placeholder="จำนวนเงิน (บาท)" />
+        <input id="drawerNote" class="field" placeholder="หมายเหตุ (ไม่บังคับ)" />
+        <div id="drawerCountResult" style="font-size:14px;margin-bottom:8px;"></div>
+        <div style="display:flex;gap:8px;">
+          <button class="btn-primary" id="drawerSaveBtn" style="flex:1;">บันทึก</button>
+          <button class="btn-outline" id="drawerCancelBtn" style="width:auto;padding:0 16px;">ยกเลิก</button>
+        </div>
+      </div>
+      <div style="font-size:12px;color:#8B84A3;margin-top:10px;">ยอดคำนวณจาก เงินตั้งต้น + ขายเงินสด − รายจ่ายที่จ่ายจากเก๊ะ ± เงินที่ใส่/เอาออก (พร้อมเพย์ไม่นับ)</div>
+      <div id="drawerLogList" style="margin-top:8px;"></div>
+    </div>
+
+    <div class="card" style="margin-top:8px;">
+      <div class="section-title">📅 สรุปรายวัน (แตะแถวเพื่อดูรายละเอียดของวันนั้น)</div>
+      <input id="dailyMonthInput" type="month" class="field" />
+      <div id="dailyList"></div>
+    </div>
+
     <button class="btn-primary" id="sendLineReportBtn" style="margin-top:8px; background:#06C755;">📩 ส่งสรุปยอดวันนี้เข้า LINE</button>
 
     <button class="btn-primary" id="toggleExpenseBtn" style="margin-top:8px;">+ บันทึกรายจ่าย</button>
     <div class="card hidden" id="expenseForm" style="margin-top:8px;">
       <input id="eAmount" type="number" class="field" placeholder="จำนวนเงิน (บาท)" />
       <input id="eNote" class="field" placeholder="รายการ เช่น ค่าน้ำค่าไฟ ซื้อของเข้าร้าน" />
+      <label style="display:flex;align-items:center;gap:8px;margin:2px 0 10px;font-size:14px;">
+        <input type="checkbox" id="eFromDrawer" checked style="width:20px;height:20px;" />
+        <span>จ่ายจากเงินในเก๊ะ (หักออกจากยอดเงินในเก๊ะ)</span>
+      </label>
       <button class="btn-primary" id="saveExpenseBtn">บันทึกรายจ่าย</button>
     </div>
 
@@ -383,6 +422,11 @@
       <div class="section-title">ออเดอร์สั่งออนไลน์</div>
       <div id="orderEmptyMsg" class="empty-msg hidden">ยังไม่มีออเดอร์เข้ามาครับ</div>
       <div id="orderList"></div>
+    </div>
+    <div class="card shadow" style="margin-top:10px;">
+      <div class="section-title">💡 ข้อเสนอแนะ / สินค้าที่ลูกค้าอยากได้ <span id="sugCount" style="font-weight:400;color:#8B84A3;"></span></div>
+      <div id="sugEmptyMsg" class="empty-msg">ยังไม่มีข้อเสนอแนะครับ</div>
+      <div id="sugList"></div>
     </div>
   </div>
 
@@ -678,11 +722,28 @@
     if (soon > 0) showAlertBanner("มีสินค้าจะหมดอายุภายใน 7 วัน " + soon + " รายการ");
   }
 
-  var state = { shopName: "ร้านชำของฉัน", products: [], history: [], sales: [], expenses: [], promptpayId: "0930145537", merchantName: "นราวิชญ์ ศรีจันทร์กาศ", hiddenCategories: ["สุรา"] };
+  var state = { shopName: "ร้านชำของฉัน", products: [], history: [], sales: [], expenses: [], drawer: [], promptpayId: "0930145537", merchantName: "นราวิชญ์ ศรีจันทร์กาศ", hiddenCategories: ["สุรา"] };
   var tab = "sell";
   var activeAdjust = null; // { id, type }  (Products tab)
   var cart = []; // { productId, name, unit, price, cost, qty, stockQty }
-  var summaryRange = "today"; // "today" | "all"
+  var summaryRange = "today"; // "today" | "day" | "month" | "all"
+  var summaryDay = "", summaryMonth = "";
+  function pad2(n) { return (n < 10 ? "0" : "") + n; }
+  function dayKey(ts) { var d = new Date(ts); return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()); }
+  function inSummaryRange(ts) {
+    if (summaryRange === "all") return true;
+    if (summaryRange === "today") return dayKey(ts) === dayKey(Date.now());
+    if (summaryRange === "day") return dayKey(ts) === summaryDay;
+    return dayKey(ts).slice(0, 7) === summaryMonth;
+  }
+  function thaiDayLabel(key) {
+    var p = key.split("-");
+    return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2])).toLocaleDateString("th-TH", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+  }
+  function thaiMonthLabel(key) {
+    var p = key.split("-");
+    return new Date(Number(p[0]), Number(p[1]) - 1, 1).toLocaleDateString("th-TH", { month: "long", year: "numeric" });
+  }
   var payMethod = "cash"; // "cash" | "qr"
 
   function loadState() {
@@ -695,6 +756,7 @@
         state.history = data.history || [];
         state.sales = data.sales || [];
         state.expenses = data.expenses || [];
+        state.drawer = data.drawer || [];
         state.promptpayId = data.promptpayId || state.promptpayId;
         state.merchantName = data.merchantName || state.merchantName;
         if (Array.isArray(data.hiddenCategories)) state.hiddenCategories = data.hiddenCategories;
@@ -1289,6 +1351,105 @@
     updateChangeDisplay();
   }
 
+  /* ---------------- เงินสดในเก๊ะ ---------------- */
+
+  // ยอดที่ควรมีในเก๊ะ: เริ่มนับจากรายการ "ตั้งเงินตั้งต้น" ล่าสุด (ไม่มี = ยังไม่ได้ตั้ง)
+  function getDrawerInfo() {
+    var logs = (state.drawer || []).slice().sort(function (a, b) { return a.ts - b.ts; });
+    var base = null;
+    logs.forEach(function (l) { if (l.type === "open") base = l; });
+    if (!base) return null;
+    var bal = base.amount, sales = 0, exp = 0, inn = 0, out = 0;
+    state.sales.forEach(function (x) { if (x.ts > base.ts && x.method !== "promptpay") sales += x.total; });
+    state.expenses.forEach(function (x) { if (x.ts > base.ts && x.fromDrawer) exp += x.amount; });
+    logs.forEach(function (l) {
+      if (l.ts <= base.ts) return;
+      if (l.type === "in") inn += l.amount;
+      if (l.type === "out") out += l.amount;
+    });
+    return { balance: base.amount + sales - exp + inn - out, base: base, sales: sales, exp: exp, inn: inn, out: out };
+  }
+
+  var drawerMode = null;
+  var DRAWER_LABEL = {
+    open: "ตั้งเงินตั้งต้นในเก๊ะ (ใส่จำนวนเงินที่มีในเก๊ะตอนนี้ — ยอดจะเริ่มนับใหม่จากตรงนี้)",
+    in: "ใส่เงินเพิ่มในเก๊ะ (เช่น แลกแบงค์ย่อยมาเพิ่ม)",
+    out: "เอาเงินออกจากเก๊ะ (เช่น เก็บเข้าตู้เซฟ ฝากธนาคาร)",
+    count: "นับเงินจริงในเก๊ะ แล้วใส่จำนวนที่นับได้"
+  };
+
+  function renderDrawer() {
+    var balEl = document.getElementById("drawerBalance");
+    if (!balEl) return;
+    var info = getDrawerInfo();
+    var sub = document.getElementById("drawerSub");
+    if (!info) {
+      balEl.textContent = "ยังไม่ได้ตั้งค่า";
+      balEl.style.fontSize = "20px";
+      sub.textContent = "กด \"ตั้งเงินตั้งต้น\" แล้วใส่จำนวนเงินที่มีในเก๊ะตอนนี้ เพื่อเริ่มนับ";
+    } else {
+      balEl.style.fontSize = "30px";
+      balEl.textContent = "฿" + formatMoney(info.balance);
+      balEl.style.color = info.balance < 0 ? "#C1543F" : "#3b2f8f";
+      sub.textContent = "เริ่มจาก ฿" + formatMoney(info.base.amount) + " (" + formatTime(info.base.ts) + ") · ขายเงินสด +฿" + formatMoney(info.sales) +
+        " · รายจ่าย −฿" + formatMoney(info.exp) + (info.inn ? " · ใส่เพิ่ม +฿" + formatMoney(info.inn) : "") + (info.out ? " · เอาออก −฿" + formatMoney(info.out) : "");
+    }
+    var list = document.getElementById("drawerLogList");
+    list.innerHTML = "";
+    var TL = { open: "ตั้งเงินตั้งต้น", in: "ใส่เงินเพิ่ม", out: "เอาเงินออก" };
+    (state.drawer || []).slice().sort(function (a, b) { return b.ts - a.ts; }).slice(0, 5).forEach(function (l) {
+      var row = document.createElement("div");
+      row.style.cssText = "font-size:13px;color:#6B6585;padding:3px 0;";
+      row.textContent = formatTime(l.ts) + " · " + (TL[l.type] || l.type) + " ฿" + formatMoney(l.amount) + (l.note ? " · " + l.note : "");
+      list.appendChild(row);
+    });
+  }
+
+  function openDrawerForm(mode) {
+    drawerMode = mode;
+    document.getElementById("drawerForm").classList.remove("hidden");
+    document.getElementById("drawerFormLabel").textContent = DRAWER_LABEL[mode];
+    document.getElementById("drawerAmount").value = "";
+    document.getElementById("drawerNote").value = "";
+    document.getElementById("drawerCountResult").textContent = "";
+    document.getElementById("drawerSaveBtn").textContent = mode === "count" ? "ปรับยอดให้ตรงกับที่นับ" : "บันทึก";
+    document.getElementById("drawerAmount").focus();
+  }
+
+  function updateDrawerCountResult() {
+    if (drawerMode !== "count") return;
+    var el = document.getElementById("drawerCountResult");
+    var v = document.getElementById("drawerAmount").value;
+    var info = getDrawerInfo();
+    if (v === "") { el.textContent = ""; return; }
+    if (!info) { el.textContent = "ต้องตั้งเงินตั้งต้นก่อนถึงจะเทียบได้ — กดบันทึกเพื่อใช้ยอดที่นับเป็นเงินตั้งต้น"; el.style.color = "#8B84A3"; return; }
+    var diff = Number(v) - info.balance;
+    if (Math.abs(diff) < 0.005) { el.textContent = "✅ ตรงกับยอดในระบบ"; el.style.color = "#2E7D4F"; }
+    else { el.textContent = (diff > 0 ? "เงินเกิน ฿" : "เงินขาด ฿") + formatMoney(Math.abs(diff)) + " (ในระบบ ฿" + formatMoney(info.balance) + ")"; el.style.color = diff > 0 ? "#2E7D4F" : "#C1543F"; }
+  }
+
+  function saveDrawerForm() {
+    var v = document.getElementById("drawerAmount").value;
+    var amount = Number(v);
+    if (v === "" || isNaN(amount) || amount < 0 || ((drawerMode === "in" || drawerMode === "out") && amount <= 0)) return;
+    var note = document.getElementById("drawerNote").value.trim();
+    var type = drawerMode, rec;
+    if (drawerMode === "count") {
+      var info = getDrawerInfo();
+      var diff = info ? amount - info.balance : 0;
+      type = "open";
+      note = (note ? note + " · " : "") + "นับเงิน" + (info ? (Math.abs(diff) < 0.005 ? " (ตรง)" : " (" + (diff > 0 ? "เกิน " : "ขาด ") + formatMoney(Math.abs(diff)) + ")") : "");
+    }
+    rec = { id: uid(), ts: Date.now(), type: type, amount: amount, note: note };
+    state.drawer.unshift(rec);
+    syncRecord("drawer", rec);
+    document.getElementById("drawerForm").classList.add("hidden");
+    drawerMode = null;
+    saveState();
+    renderAll();
+    updateChangeDisplay();
+  }
+
   function updateChangeDisplay() {
     var total = cart.reduce(function (sum, c) { return sum + c.price * c.qty; }, 0);
     var cashInput = document.getElementById("cashReceived");
@@ -1303,6 +1464,16 @@
     var change = cash - total;
     changeEl.textContent = change >= 0 ? "เงินทอน ฿" + formatMoney(change) : "รับเงินไม่พอ ขาดอีก ฿" + formatMoney(-change);
     changeEl.className = "change-display " + (change >= 0 ? "positive" : "negative");
+    var dInfo = getDrawerInfo();
+    if (change > 0 && dInfo) {
+      // เงินที่เหลือในเก๊ะหลังรับเงินลูกค้าเข้ามา ต้องพอทอน
+      var avail = dInfo.balance + cash;
+      var after = avail - change;
+      changeEl.textContent += "  ·  💰 เก๊ะเหลือ ฿" + formatMoney(after);
+      if (change > dInfo.balance) {
+        changeEl.textContent += "  ⚠ แบงค์ย่อยอาจไม่พอทอน";
+      }
+    }
     completeBtn.disabled = change < 0 || cart.length === 0;
   }
 
@@ -1497,9 +1668,10 @@
   }
 
   function renderSummary() {
-    var now = new Date();
-    var sales = state.sales.filter(function (s) { return summaryRange === "all" || isSameDay(s.ts, now); });
-    var expenses = state.expenses.filter(function (e) { return summaryRange === "all" || isSameDay(e.ts, now); });
+    if (!summaryDay) summaryDay = dayKey(Date.now());
+    if (!summaryMonth) summaryMonth = dayKey(Date.now()).slice(0, 7);
+    var sales = state.sales.filter(function (s) { return inSummaryRange(s.ts); });
+    var expenses = state.expenses.filter(function (e) { return inSummaryRange(e.ts); });
 
     var revenue = sales.reduce(function (sum, s) { return sum + s.total; }, 0);
     var cost = sales.reduce(function (sum, s) { return sum + s.cost; }, 0);
@@ -1526,6 +1698,18 @@
 
     document.getElementById("rangeTodayBtn").classList.toggle("active", summaryRange === "today");
     document.getElementById("rangeAllBtn").classList.toggle("active", summaryRange === "all");
+    document.getElementById("rangeDayBtn").classList.toggle("active", summaryRange === "day");
+    document.getElementById("rangeMonthBtn").classList.toggle("active", summaryRange === "month");
+    var dIn = document.getElementById("summaryDayInput"), mIn = document.getElementById("summaryMonthInput");
+    dIn.classList.toggle("hidden", summaryRange !== "day");
+    mIn.classList.toggle("hidden", summaryRange !== "month");
+    if (dIn.value !== summaryDay) dIn.value = summaryDay;
+    if (mIn.value !== summaryMonth) mIn.value = summaryMonth;
+    document.getElementById("summaryRangeLabel").textContent =
+      summaryRange === "today" ? "สรุปของวันนี้ (" + thaiDayLabel(dayKey(Date.now())) + ")" :
+      summaryRange === "day" ? "สรุปของวันที่ " + thaiDayLabel(summaryDay) :
+      summaryRange === "month" ? "สรุปทั้งเดือน " + thaiMonthLabel(summaryMonth) : "สรุปตั้งแต่เปิดร้านจนถึงตอนนี้";
+    renderDailyList();
 
     var expList = document.getElementById("expenseList");
     expList.innerHTML = "";
@@ -1549,11 +1733,59 @@
     }
   }
 
+  // สรุปรายวัน: ตารางทุกวันของเดือนที่เลือก (แตะแถวเพื่อดูรายละเอียดของวันนั้น)
+  function renderDailyList() {
+    var el = document.getElementById("dailyList");
+    if (!el) return;
+    var mIn = document.getElementById("dailyMonthInput");
+    var month = mIn.value || summaryMonth || dayKey(Date.now()).slice(0, 7);
+    if (!mIn.value) mIn.value = month;
+    var days = {};
+    function get(k) { return days[k] || (days[k] = { bills: 0, revenue: 0, cost: 0, expense: 0 }); }
+    state.sales.forEach(function (x) { var k = dayKey(x.ts); if (k.slice(0, 7) === month) { var d = get(k); d.bills++; d.revenue += x.total; d.cost += x.cost; } });
+    state.expenses.forEach(function (x) { var k = dayKey(x.ts); if (k.slice(0, 7) === month) get(k).expense += x.amount; });
+    var keys = Object.keys(days).sort().reverse();
+    el.innerHTML = "";
+    if (keys.length === 0) {
+      el.innerHTML = '<div class="empty-msg">เดือนนี้ยังไม่มีรายการขายหรือรายจ่าย</div>';
+      return;
+    }
+    var tot = { bills: 0, revenue: 0, net: 0 };
+    keys.forEach(function (k) {
+      var d = days[k], net = d.revenue - d.cost - d.expense;
+      tot.bills += d.bills; tot.revenue += d.revenue; tot.net += net;
+      var row = document.createElement("div");
+      row.className = "history-row";
+      row.style.cursor = "pointer";
+      row.innerHTML =
+        '<div><div class="history-name"></div><div class="history-meta"></div></div>' +
+        '<div style="text-align:right;"><div class="history-qty" style="color:#3b2f8f;"></div><div class="history-meta d-net"></div></div>';
+      row.querySelector(".history-name").textContent = thaiDayLabel(k);
+      row.querySelector(".history-meta").textContent = d.bills + " บิล" + (d.expense ? " · รายจ่าย ฿" + formatMoney(d.expense) : "");
+      row.querySelector(".history-qty").textContent = "฿" + formatMoney(d.revenue);
+      var n = row.querySelector(".d-net");
+      n.textContent = "กำไรสุทธิ " + (net < 0 ? "-" : "") + "฿" + formatMoney(Math.abs(net));
+      n.style.color = net >= 0 ? "#3F8F6C" : "#C1543F";
+      row.addEventListener("click", function () {
+        summaryRange = "day"; summaryDay = k;
+        renderSummary();
+        window.scrollTo(0, 0);
+        var c = document.querySelector(".content"); if (c) c.scrollTop = 0;
+      });
+      el.appendChild(row);
+    });
+    var foot = document.createElement("div");
+    foot.className = "cart-total-row";
+    foot.innerHTML = '<span>รวมเดือนนี้ (' + tot.bills + ' บิล)</span><span></span>';
+    foot.lastChild.textContent = "฿" + formatMoney(tot.revenue) + " · กำไร " + (tot.net < 0 ? "-" : "") + "฿" + formatMoney(Math.abs(tot.net));
+    el.appendChild(foot);
+  }
+
   function handleAddExpense() {
     var amount = Number(document.getElementById("eAmount").value);
     if (!amount || amount <= 0) return;
     var note = document.getElementById("eNote").value.trim();
-    addExpense({ id: uid(), amount: amount, note: note, ts: Date.now() });
+    addExpense({ id: uid(), amount: amount, note: note, ts: Date.now(), fromDrawer: document.getElementById("eFromDrawer").checked });
     document.getElementById("eAmount").value = "";
     document.getElementById("eNote").value = "";
     document.getElementById("expenseForm").classList.add("hidden");
@@ -1609,6 +1841,7 @@
     renderSellTab();
     renderProductList();
     renderSummary();
+    renderDrawer();
     renderHistory();
   }
 
@@ -1969,10 +2202,23 @@
   // Summary tab
   document.getElementById("rangeTodayBtn").addEventListener("click", function () { summaryRange = "today"; renderSummary(); });
   document.getElementById("rangeAllBtn").addEventListener("click", function () { summaryRange = "all"; renderSummary(); });
+  document.getElementById("rangeDayBtn").addEventListener("click", function () { summaryRange = "day"; renderSummary(); });
+  document.getElementById("rangeMonthBtn").addEventListener("click", function () { summaryRange = "month"; renderSummary(); });
+  document.getElementById("summaryDayInput").addEventListener("change", function () { if (this.value) { summaryDay = this.value; renderSummary(); } });
+  document.getElementById("summaryMonthInput").addEventListener("change", function () { if (this.value) { summaryMonth = this.value; renderSummary(); } });
+  document.getElementById("dailyMonthInput").addEventListener("change", function () { renderDailyList(); });
   document.getElementById("toggleExpenseBtn").addEventListener("click", function () {
     document.getElementById("expenseForm").classList.toggle("hidden");
   });
   document.getElementById("saveExpenseBtn").addEventListener("click", handleAddExpense);
+  Array.prototype.forEach.call(document.querySelectorAll("[data-dmode]"), function (b) {
+    b.addEventListener("click", function () { openDrawerForm(b.getAttribute("data-dmode")); });
+  });
+  document.getElementById("drawerAmount").addEventListener("input", updateDrawerCountResult);
+  document.getElementById("drawerSaveBtn").addEventListener("click", saveDrawerForm);
+  document.getElementById("drawerCancelBtn").addEventListener("click", function () {
+    document.getElementById("drawerForm").classList.add("hidden"); drawerMode = null;
+  });
   document.getElementById("sendLineReportBtn").addEventListener("click", sendLineReport);
   document.getElementById("toggleSettingsBtn").addEventListener("click", function () {
     var form = document.getElementById("paySettingsForm");
@@ -2098,6 +2344,50 @@
       ordersFirstLoadDone = true;
     }, function (err) {
       console.error("โหลดออเดอร์ล้มเหลว:", err);
+    });
+  }
+
+  /* ---------------- ข้อเสนอแนะจากลูกค้า (real-time) ---------------- */
+  var suggestions = [];
+  var sugFirstLoadDone = false;
+
+  function initSuggestionsSync() {
+    db.collection("suggestions").onSnapshot(function (snapshot) {
+      var added = 0;
+      snapshot.docChanges().forEach(function (c) { if (c.type === "added" && sugFirstLoadDone) added++; });
+      suggestions = snapshot.docs.map(function (d) { var x = d.data(); x.id = d.id; return x; });
+      suggestions.sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
+      renderSuggestions();
+      if (added > 0) showAlertBanner("💡 มีข้อเสนอแนะใหม่จากลูกค้า " + added + " รายการ (ดูในแท็บออเดอร์)");
+      sugFirstLoadDone = true;
+    }, function (err) { console.error("โหลดข้อเสนอแนะล้มเหลว:", err); });
+  }
+
+  function renderSuggestions() {
+    var list = document.getElementById("sugList");
+    if (!list) return;
+    var open = suggestions.filter(function (x) { return !x.done; }).length;
+    document.getElementById("sugCount").textContent = suggestions.length ? "(ใหม่ " + open + " / ทั้งหมด " + suggestions.length + ")" : "";
+    document.getElementById("sugEmptyMsg").classList.toggle("hidden", suggestions.length > 0);
+    list.innerHTML = "";
+    suggestions.forEach(function (x) {
+      var row = document.createElement("div");
+      row.style.cssText = "padding:10px 0;border-bottom:1px solid #F0EDF8;" + (x.done ? "opacity:.55;" : "");
+      row.innerHTML =
+        '<div style="font-size:15px;white-space:pre-wrap;word-break:break-word;">' + escapeHtmlIdx(x.text) + '</div>' +
+        '<div style="font-size:12px;color:#8B84A3;margin-top:4px;">' + formatTime(x.createdAt || Date.now()) +
+        (x.contact ? ' · ติดต่อ: ' + escapeHtmlIdx(x.contact) : '') + '</div>' +
+        '<div style="display:flex;gap:8px;margin-top:6px;">' +
+          '<button class="btn-outline" data-act="done" style="padding:6px 10px;font-size:13px;width:auto;">' + (x.done ? "↩ ยังไม่จัดการ" : "✓ รับทราบแล้ว") + '</button>' +
+          '<button class="btn-outline" data-act="del" style="padding:6px 10px;font-size:13px;width:auto;color:#C1543F;">ลบ</button>' +
+        '</div>';
+      row.querySelector('[data-act="done"]').addEventListener("click", function () {
+        db.collection("suggestions").doc(x.id).update({ done: !x.done }).catch(function (e) { console.error(e); });
+      });
+      row.querySelector('[data-act="del"]').addEventListener("click", function () {
+        if (confirm("ลบข้อเสนอแนะนี้ใช่ไหมครับ?")) db.collection("suggestions").doc(x.id).delete().catch(function (e) { console.error(e); });
+      });
+      list.appendChild(row);
     });
   }
 
@@ -2368,6 +2658,7 @@
     migrateLocalLogs();
     listenLog("sales", "sales");
     listenLog("expenses", "expenses");
+    listenLog("drawer", "drawer");
     listenLog("history", "history", 500);
   }
 
@@ -2872,6 +3163,7 @@
         syncStarted = true;
         initProductsSync();
         initOrdersSync();
+        initSuggestionsSync();
         initLogSync();
         initSettingsSync();
       }

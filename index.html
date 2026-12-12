@@ -402,6 +402,16 @@
       <div class="manual-label">ชื่อบัญชีพร้อมเพย์ (แสดงใน QR)</div>
       <input id="merchantNameInput" class="field" placeholder="ชื่อ-นามสกุลเจ้าของบัญชี" />
       <button class="btn-primary" id="savePaySettingsBtn">บันทึกการตั้งค่า</button>
+      <div class="manual-label" style="margin-top:14px;">🔔 เสียงแจ้งเตือน (ตั้งแยกแต่ละเครื่อง)</div>
+      <label style="display:flex;align-items:center;gap:8px;margin:4px 0;font-size:14px;">
+        <input type="checkbox" id="soundOnChk" style="width:20px;height:20px;" /> <span>เปิดเสียงเมื่อมีออเดอร์ใหม่ / สินค้าใกล้หมด / ข้อเสนอแนะ</span>
+      </label>
+      <label style="display:flex;align-items:center;gap:8px;margin:4px 0;font-size:14px;">
+        <input type="checkbox" id="soundRepeatChk" style="width:20px;height:20px;" /> <span>ร้องซ้ำทุก 1 นาที ถ้ายังมีออเดอร์ใหม่ที่ไม่ได้กดรับ</span>
+      </label>
+      <button class="btn-outline" id="soundTestBtn" type="button" style="margin:6px 0 4px;width:auto;padding:8px 14px;font-size:13px;">▶ ทดสอบเสียงออเดอร์ใหม่</button>
+      <div style="font-size:12px;color:#8B84A3;">เสียงดังได้เฉพาะตอนเปิดแอปค้างไว้บนหน้าจอ (แท็บอื่นก็ได้) ถ้าปิดแอปหรือล็อกจอ จะไม่มีเสียง ควรเปิดแอปทิ้งไว้ที่เคาน์เตอร์และเปิดเสียงเครื่องให้ดัง</div>
+
       <div class="manual-label" style="margin-top:14px;">ซ่อนหมวดนี้จากหน้าสั่งของลูกค้า (แตะเพื่อเปิด/ปิด — บันทึกทันที)</div>
       <div id="hiddenCatChips" class="form-chips"></div>
       <div style="font-size:12px;color:#8B84A3;">หมวดที่ซ่อนไว้ ลูกค้าจะไม่เห็นเลย แต่คุณยังเห็นและขายหน้าร้านได้ตามปกติ</div>
@@ -1852,24 +1862,65 @@
 
   /* ---------------- Low-stock alert (sound + vibration + on-screen banner) ---------------- */
 
-  function playAlertBeep() {
-    try {
+  /* ---------------- เสียงแจ้งเตือน ---------------- */
+  // iPad/iPhone บล็อกเสียงจนกว่าจะแตะหน้าจอ 1 ครั้ง จึงใช้ AudioContext ตัวเดียวและ "ปลดล็อก" ตอนแตะครั้งแรก
+  var audioCtx = null;
+  function soundOn() { try { return localStorage.getItem("pos-sound") !== "off"; } catch (e) { return true; } }
+  function repeatOn() { try { return localStorage.getItem("pos-sound-repeat") === "on"; } catch (e) { return false; } }
+  function getAudioCtx() {
+    if (!audioCtx) {
       var Ctx = window.AudioContext || window.webkitAudioContext;
-      var ctx = new Ctx();
-      var osc = ctx.createOscillator();
-      var gain = ctx.createGain();
-      osc.type = "sine";
-      osc.frequency.value = 880;
-      gain.gain.setValueAtTime(0.001, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.25, ctx.currentTime + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start();
-      osc.stop(ctx.currentTime + 0.4);
-      osc.onended = function () { ctx.close(); };
+      if (!Ctx) return null;
+      audioCtx = new Ctx();
+    }
+    if (audioCtx.state === "suspended") { try { audioCtx.resume(); } catch (e) {} }
+    return audioCtx;
+  }
+  function unlockAudio() {
+    try {
+      var ctx = getAudioCtx(); if (!ctx) return;
+      var buf = ctx.createBuffer(1, 1, 22050), src = ctx.createBufferSource();
+      src.buffer = buf; src.connect(ctx.destination); src.start(0);
     } catch (e) {}
   }
+  ["pointerdown", "touchend", "keydown"].forEach(function (ev) {
+    document.addEventListener(ev, unlockAudio, { passive: true });
+  });
+  function tone(ctx, freq, start, dur, vol, type) {
+    var osc = ctx.createOscillator(), gain = ctx.createGain();
+    osc.type = type || "sine"; osc.frequency.value = freq;
+    var t0 = ctx.currentTime + start;
+    gain.gain.setValueAtTime(0.001, t0);
+    gain.gain.exponentialRampToValueAtTime(vol, t0 + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.start(t0); osc.stop(t0 + dur + 0.05);
+  }
+  // kind: "order" = ออเดอร์ใหม่ (ติงต่อง 3 รอบ ดังชัด) · "low" = สต็อกใกล้หมด/เตือน · "info" = ข้อเสนอแนะใหม่ (เบาๆ)
+  function playSound(kind, force) {
+    if (!force && !soundOn()) return;
+    try {
+      var ctx = getAudioCtx(); if (!ctx) return;
+      if (kind === "order") {
+        for (var i = 0; i < 3; i++) {
+          tone(ctx, 988, i * 0.9, 0.35, 0.5, "triangle");
+          tone(ctx, 784, i * 0.9 + 0.32, 0.5, 0.5, "triangle");
+        }
+      } else if (kind === "info") {
+        tone(ctx, 660, 0, 0.18, 0.3); tone(ctx, 880, 0.2, 0.3, 0.3);
+      } else {
+        tone(ctx, 880, 0, 0.35, 0.3);
+      }
+    } catch (e) {}
+  }
+  function playAlertBeep() { playSound("low"); }
+
+  // ออเดอร์ใหม่ที่ยังไม่มีใครกดรับ: ร้องเตือนซ้ำทุก 60 วินาที (เปิด/ปิดได้ในตั้งค่า)
+  setInterval(function () {
+    if (!soundOn() || !repeatOn()) return;
+    var pending = (typeof onlineOrders !== "undefined" ? onlineOrders : []).filter(function (o) { return o.status === "new"; });
+    if (pending.length > 0) playSound("order");
+  }, 60000);
 
   function showAlertBanner(text, kind) {
     var area = document.getElementById("alertBannerArea");
@@ -2216,6 +2267,13 @@
     document.getElementById("expenseForm").classList.toggle("hidden");
   });
   document.getElementById("saveExpenseBtn").addEventListener("click", handleAddExpense);
+  (function () {
+    var on = document.getElementById("soundOnChk"), rp = document.getElementById("soundRepeatChk");
+    on.checked = soundOn(); rp.checked = repeatOn();
+    on.addEventListener("change", function () { try { localStorage.setItem("pos-sound", on.checked ? "on" : "off"); } catch (e) {} if (on.checked) playSound("order", true); });
+    rp.addEventListener("change", function () { try { localStorage.setItem("pos-sound-repeat", rp.checked ? "on" : "off"); } catch (e) {} });
+    document.getElementById("soundTestBtn").addEventListener("click", function () { playSound("order", true); });
+  })();
   Array.prototype.forEach.call(document.querySelectorAll("[data-dmode]"), function (b) {
     b.addEventListener("click", function () { openDrawerForm(b.getAttribute("data-dmode")); });
   });
@@ -2341,7 +2399,7 @@
       renderOrdersTab();
       if (ordersFirstLoadDone) {
         newlyArrived.forEach(function (order) {
-          playAlertBeep();
+          playSound("order");
           if (navigator.vibrate) navigator.vibrate([250, 100, 250, 100, 250]);
           showAlertBanner("🛵 ออเดอร์ใหม่จากห้อง " + (order.room || "-") + " ยอด ฿" + formatMoney(order.total));
         });
@@ -2363,6 +2421,7 @@
       suggestions = snapshot.docs.map(function (d) { var x = d.data(); x.id = d.id; return x; });
       suggestions.sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
       renderSuggestions();
+      if (added > 0) playSound("info");
       if (added > 0) showAlertBanner("💡 มีข้อเสนอแนะใหม่จากลูกค้า " + added + " รายการ (ดูในแท็บออเดอร์)");
       sugFirstLoadDone = true;
     }, function (err) { console.error("โหลดข้อเสนอแนะล้มเหลว:", err); });

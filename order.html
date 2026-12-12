@@ -36,6 +36,7 @@
   .pcard .qty-btn { width: 44px; height: 44px; font-size: 22px; }
   .pcard .qty-val { font-size: 18px; font-weight: 600; }
   .pcard.soldout { opacity: .55; }
+  .pcard.linked { border: 2px solid #6C5CE0; box-shadow: 0 0 0 4px rgba(108,92,224,.2); }
   .product-row { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #F0EDF8; }
   .product-row:last-child { border-bottom: none; }
   .product-name { font-size: 16px; font-weight: 500; }
@@ -136,9 +137,19 @@
 <div class="content">
   <div id="connStatus" class="status-banner" style="background:#333; color:#ccc;">🔄 กำลังโหลดสินค้า... / Loading products...</div>
 
+  <div id="linkedMsg" class="hidden" style="background:#FFF4E0;color:#8A5A00;border-radius:10px;padding:10px 12px;margin-bottom:10px;font-size:14px;line-height:1.5;"></div>
   <div id="categoryChips" style="display:flex; gap:6px; overflow-x:auto; padding:2px 2px 10px;"></div>
 
   <div id="productList" class="product-grid"></div>
+
+  <div class="card" id="suggestCard" style="margin-top:16px;">
+    <div style="font-size:17px;font-weight:600;">💡 อยากได้อะไรเพิ่ม? / Can't find what you need?</div>
+    <div style="font-size:14px;color:#6B6585;margin:4px 0 10px;line-height:1.5;">ร้านเพิ่งเปิดบริการ สินค้าบางอย่างอาจยังไม่มี บอกสิ่งที่คุณอยากได้ แล้วเราจะพิจารณานำมาขายครับ<br>We just opened, so some items may be missing. Tell us what you'd like and we'll consider stocking it.</div>
+    <textarea id="sugText" class="field" rows="3" maxlength="300" placeholder="เช่น ขนมปังแซนด์วิช, ซอสพริก / e.g. sandwich bread, hot sauce" style="resize:vertical;"></textarea>
+    <input id="sugContact" class="field" maxlength="60" placeholder="ห้อง/เบอร์ (ไม่บังคับ) / Room or phone (optional)" />
+    <button class="btn-primary" id="sugSendBtn">ส่งข้อเสนอแนะ / Send suggestion</button>
+    <div id="sugMsg" style="font-size:14px;margin-top:8px;"></div>
+  </div>
 
 </div>
 
@@ -258,11 +269,39 @@
     var hc = Array.isArray(shopSettings.hiddenCategories) ? shopSettings.hiddenCategories : ["สุรา"];
     return hc.indexOf(p.category || "อื่นๆ") === -1;
   }
+  var linkedId = null;
+  try { linkedId = new URLSearchParams(location.search).get("p"); } catch (e) {}
+  var linkedHandled = false;
+  function handleLinkedProduct() {
+    if (!linkedId || linkedHandled || !productsLoaded || allProducts.length === 0) return;
+    var box = document.getElementById("linkedMsg");
+    var p = products.filter(function (x) { return x.id === linkedId; })[0];
+    if (!p) {
+      if (productsFromCache) return; // ข้อมูลจากแคชอาจยังไม่ครบ รอข้อมูลจริงจากเซิร์ฟเวอร์ก่อน
+      box.textContent = "สินค้าที่แชร์มายังไม่พร้อมสั่งในตอนนี้ (หมดหรือยังไม่เปิดขาย) / This item isn't available to order right now.";
+      box.classList.remove("hidden");
+      return;
+    }
+    linkedHandled = true;
+    box.classList.add("hidden");
+    activeCategory = "all";
+    renderProductList();
+    var card = document.querySelector('.pcard[data-pid="' + linkedId.replace(/"/g, "") + '"]');
+    if (card) {
+      card.classList.add("linked");
+      setTimeout(function () {
+        var c2 = document.querySelector(".pcard.linked");
+        if (c2) c2.scrollIntoView({ behavior: "smooth", block: "center" });
+      }, 400);
+    }
+  }
+  var productsLoaded = false, productsFromCache = false;
   function applyProducts() {
     if (!settingsLoaded) return; // รอโหลดการตั้งค่าก่อน กันสินค้าที่ซ่อนไว้แวบขึ้นมา
     products = allProducts.filter(function (p) { return p.qty > 0 && isVisibleToCustomer(p); });
     renderProductList();
     renderCartBar();
+    handleLinkedProduct();
   }
   db.collection("settings").doc("shop").onSnapshot(function (doc) {
     if (doc.exists) {
@@ -277,10 +316,33 @@
   db.collection("products").onSnapshot(function (snapshot) {
     allProducts = [];
     snapshot.forEach(function (doc) { allProducts.push(doc.data()); });
+    productsLoaded = true;
+    productsFromCache = !!(snapshot.metadata && snapshot.metadata.fromCache);
     setConnStatus("✅ เชื่อมต่อร้านค้าแล้ว", "#2E5A3E", "#8FE0A8");
     applyProducts();
   }, function (err) {
     setConnStatus("❌ โหลดสินค้าไม่สำเร็จ: " + err.message, "#5A2E2E", "#E08F8F");
+  });
+
+  document.getElementById("sugSendBtn").addEventListener("click", function () {
+    var btn = this, msg = document.getElementById("sugMsg");
+    var text = document.getElementById("sugText").value.trim();
+    var contact = document.getElementById("sugContact").value.trim();
+    msg.style.color = "#C1543F";
+    if (!text) { msg.textContent = "กรุณาพิมพ์ข้อความก่อนครับ / Please type your suggestion first."; return; }
+    var last = 0;
+    try { last = Number(localStorage.getItem("sug-last") || 0); } catch (e) {}
+    if (Date.now() - last < 30000) { msg.textContent = "รอสักครู่แล้วส่งใหม่ได้ครับ / Please wait a moment before sending again."; return; }
+    btn.disabled = true;
+    db.collection("suggestions").add({ text: text.slice(0, 300), contact: contact.slice(0, 60), createdAt: Date.now(), done: false })
+      .then(function () {
+        try { localStorage.setItem("sug-last", String(Date.now())); } catch (e) {}
+        document.getElementById("sugText").value = "";
+        msg.style.color = "#2E7D4F";
+        msg.textContent = "ขอบคุณครับ! ได้รับข้อเสนอแนะแล้ว / Thank you! We've received your suggestion.";
+      })
+      .catch(function () { msg.textContent = "ส่งไม่สำเร็จ ลองใหม่อีกครั้ง / Could not send, please try again."; })
+      .then(function () { btn.disabled = false; });
   });
 
   function renderProductList() {
@@ -314,6 +376,8 @@
       var qty = cart[p.id] || 0;
       var row = document.createElement("div");
       row.className = "pcard" + (p.qty <= 0 ? " soldout" : "");
+      row.setAttribute("data-pid", p.id);
+      if (linkedHandled && p.id === linkedId) row.className += " linked";
       var unit = escapeHtml(p.unit || "");
       row.innerHTML =
         (p.image ? '<img class="pimg" loading="lazy" src="' + p.image + '" alt="" />' : '<div class="pimg noimg">🛍️</div>') +

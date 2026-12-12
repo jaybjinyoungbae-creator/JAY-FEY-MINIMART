@@ -573,6 +573,11 @@
       </div>
     </div>
     <input type="file" accept="image/*" id="eImageInput" style="display:none;" />
+    <div style="display:flex;gap:8px;margin-bottom:8px;">
+      <button type="button" class="btn-outline" id="eShareBtn" style="flex:1;padding:8px;font-size:13px;">📤 แชร์ลิงก์สินค้า</button>
+      <button type="button" class="btn-outline" id="eCopyBtn" style="flex:1;padding:8px;font-size:13px;">📋 คัดลอกข้อความโปรโมต</button>
+    </div>
+    <div id="eShareMsg" style="font-size:13px;color:#8B84A3;min-height:16px;margin-bottom:6px;"></div>
     <div id="eError" style="color:#C1543F; font-size:13px; min-height:18px;"></div>
     <button type="button" class="btn-primary" id="eSaveBtn">บันทึกการแก้ไข</button>
     <button type="button" class="btn-outline" id="eCancelBtn" style="width:100%; margin-top:8px;">ยกเลิก</button>
@@ -3069,10 +3074,50 @@
     document.getElementById("eBarcodeHint").textContent = owner ? "⚠️ บาร์โค้ดนี้ใช้กับ \"" + owner.name + "\" อยู่แล้ว" : "";
   }
 
+  function productShareInfo() {
+    var p = state.products.find(function (x) { return x.id === editingId; });
+    if (!p) return null;
+    var base = location.href.split("#")[0].split("?")[0].replace(/[^\/]*$/, "");
+    var url = base + "order.html?p=" + encodeURIComponent(p.id);
+    var nm = (document.getElementById("eName").value || p.name || "").trim();
+    var en = (document.getElementById("eNameEn").value || p.nameEn || "").trim();
+    var price = Number(document.getElementById("ePrice").value || p.price || 0);
+    var text = "🛒 " + nm + (en ? " / " + en : "") + "\nราคา ฿" + formatMoney(price) + "\nสั่งได้เลย 👉 " + url;
+    return { url: url, text: text, name: nm };
+  }
+  function shareMsg(t) { var el = document.getElementById("eShareMsg"); el.textContent = t; }
+  function copyText(t) {
+    if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(t);
+    return new Promise(function (res, rej) {
+      try { var ta = document.createElement("textarea"); ta.value = t; ta.style.position = "fixed"; ta.style.opacity = "0"; document.body.appendChild(ta); ta.select(); var ok = document.execCommand("copy"); document.body.removeChild(ta); ok ? res() : rej(); } catch (e) { rej(e); }
+    });
+  }
+  function hiddenWarn() {
+    var p = state.products.find(function (x) { return x.id === editingId; });
+    var hc = state.hiddenCategories || [];
+    var cat = (document.getElementById("eCategory").value || p.category || "อื่นๆ");
+    return (document.getElementById("eHideOnline").checked || hc.indexOf(cat) !== -1) ? " ⚠ สินค้านี้ถูกซ่อนจากลูกค้าอยู่ ลูกค้าจะเปิดลิงก์แล้วสั่งไม่ได้" : "";
+  }
+  document.getElementById("eShareBtn").addEventListener("click", function () {
+    var info = productShareInfo(); if (!info) return;
+    var warn = hiddenWarn();
+    if (navigator.share) {
+      navigator.share({ title: info.name, text: info.text }).then(function () { shareMsg(warn); }).catch(function () {});
+    } else {
+      copyText(info.text).then(function () { shareMsg("คัดลอกข้อความ+ลิงก์แล้ว นำไปวางใน LINE ได้เลย" + warn); }).catch(function () { shareMsg(info.url); });
+    }
+  });
+  document.getElementById("eCopyBtn").addEventListener("click", function () {
+    var info = productShareInfo(); if (!info) return;
+    var warn = hiddenWarn();
+    copyText(info.text).then(function () { shareMsg("✅ คัดลอกแล้ว นำไปวางใน LINE ได้เลย" + warn); }).catch(function () { shareMsg("คัดลอกไม่สำเร็จ ลิงก์: " + info.url); });
+  });
+
   function openEditDialog(id) {
     var p = state.products.find(function (x) { return x.id === id; });
     if (!p) return;
     editingId = id;
+    shareMsg("");
     editCustomMode = false;
     var unitSel = document.getElementById("eUnit");
     if (p.unit && Array.prototype.every.call(unitSel.options, function (o) { return o.value !== p.unit; })) {

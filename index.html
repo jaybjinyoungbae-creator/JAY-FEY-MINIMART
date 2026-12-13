@@ -367,7 +367,7 @@
           <button class="btn-outline" id="drawerCancelBtn" style="width:auto;padding:0 16px;">ยกเลิก</button>
         </div>
       </div>
-      <div style="font-size:12px;color:#8B84A3;margin-top:10px;">ยอดคำนวณจาก เงินตั้งต้น + ขายเงินสด − รายจ่ายที่จ่ายจากเก๊ะ ± เงินที่ใส่/เอาออก (พร้อมเพย์ไม่นับ)</div>
+      <div style="font-size:12px;color:#8B84A3;margin-top:10px;">ยอดคำนวณจาก เงินตั้งต้น + ขายเงินสด ± เงินที่ใส่/เอาออก (พร้อมเพย์และรายจ่ายซื้อของไม่นับ)</div>
       <div id="drawerLogList" style="margin-top:8px;"></div>
     </div>
 
@@ -382,11 +382,9 @@
     <button class="btn-primary" id="toggleExpenseBtn" style="margin-top:8px;">+ บันทึกรายจ่าย</button>
     <div class="card hidden" id="expenseForm" style="margin-top:8px;">
       <input id="eAmount" type="number" class="field" placeholder="จำนวนเงิน (บาท)" />
+      <div class="manual-label">วันที่จ่าย</div>
+      <input id="eDate" type="date" class="field" />
       <input id="eNote" class="field" placeholder="รายการ เช่น ค่าน้ำค่าไฟ ซื้อของเข้าร้าน" />
-      <label style="display:flex;align-items:center;gap:8px;margin:2px 0 10px;font-size:14px;">
-        <input type="checkbox" id="eFromDrawer" checked style="width:20px;height:20px;" />
-        <span>จ่ายจากเงินในเก๊ะ (หักออกจากยอดเงินในเก๊ะ)</span>
-      </label>
       <button class="btn-primary" id="saveExpenseBtn">บันทึกรายจ่าย</button>
     </div>
 
@@ -1398,8 +1396,8 @@
     logs.forEach(function (l) { if (l.type === "open") base = l; });
     if (!base) return null;
     var bal = base.amount, sales = 0, exp = 0, inn = 0, out = 0;
+    // รายจ่ายซื้อของไม่เกี่ยวกับเก๊ะ (เก๊ะ = เงินทอนเท่านั้น) จึงไม่นำมาหัก
     state.sales.forEach(function (x) { if (x.ts > base.ts && x.method !== "promptpay") sales += x.total; });
-    state.expenses.forEach(function (x) { if (x.ts > base.ts && x.fromDrawer) exp += x.amount; });
     logs.forEach(function (l) {
       if (l.ts <= base.ts) return;
       if (l.type === "in") inn += l.amount;
@@ -1430,7 +1428,7 @@
       balEl.textContent = "฿" + formatMoney(info.balance);
       balEl.style.color = info.balance < 0 ? "#C1543F" : "#3b2f8f";
       sub.textContent = "เริ่มจาก ฿" + formatMoney(info.base.amount) + " (" + formatTime(info.base.ts) + ") · ขายเงินสด +฿" + formatMoney(info.sales) +
-        " · รายจ่าย −฿" + formatMoney(info.exp) + (info.inn ? " · ใส่เพิ่ม +฿" + formatMoney(info.inn) : "") + (info.out ? " · เอาออก −฿" + formatMoney(info.out) : "");
+        (info.inn ? " · ใส่เพิ่ม +฿" + formatMoney(info.inn) : "") + (info.out ? " · เอาออก −฿" + formatMoney(info.out) : "");
     }
     var list = document.getElementById("drawerLogList");
     list.innerHTML = "";
@@ -1757,7 +1755,7 @@
       msg.textContent = "ยังไม่มีรายการรายจ่าย";
       expList.appendChild(msg);
     } else {
-      state.expenses.slice(0, 15).forEach(function (e) {
+      state.expenses.slice().sort(function (a, b) { return b.ts - a.ts; }).slice(0, 15).forEach(function (e) {
         var row = document.createElement("div");
         row.className = "history-row";
         row.innerHTML =
@@ -1819,13 +1817,27 @@
     el.appendChild(foot);
   }
 
+  function setExpenseDateToday() {
+    var el = document.getElementById("eDate");
+    el.value = dayKey(Date.now());
+    el.max = dayKey(Date.now());
+  }
+
   function handleAddExpense() {
     var amount = Number(document.getElementById("eAmount").value);
     if (!amount || amount <= 0) return;
     var note = document.getElementById("eNote").value.trim();
-    addExpense({ id: uid(), amount: amount, note: note, ts: Date.now(), fromDrawer: document.getElementById("eFromDrawer").checked });
+    // วันที่เลือก: ถ้าเป็นวันนี้ใช้เวลาปัจจุบัน ถ้าเป็นวันอื่นใช้ 12:00 น. ของวันนั้น (ไม่ให้เลือกวันอนาคต)
+    var picked = document.getElementById("eDate").value, today = dayKey(Date.now()), ts = Date.now();
+    if (picked && picked !== today) {
+      if (picked > today) { alert("เลือกวันที่ในอนาคตไม่ได้ครับ"); return; }
+      var pp = picked.split("-");
+      ts = new Date(Number(pp[0]), Number(pp[1]) - 1, Number(pp[2]), 12, 0, 0).getTime();
+    }
+    addExpense({ id: uid(), amount: amount, note: note, ts: ts });
     document.getElementById("eAmount").value = "";
     document.getElementById("eNote").value = "";
+    setExpenseDateToday();
     document.getElementById("expenseForm").classList.add("hidden");
     saveState();
     renderAll();
@@ -2287,7 +2299,9 @@
   document.getElementById("summaryMonthInput").addEventListener("change", function () { if (this.value) { summaryMonth = this.value; renderSummary(); } });
   document.getElementById("dailyMonthInput").addEventListener("change", function () { renderDailyList(); });
   document.getElementById("toggleExpenseBtn").addEventListener("click", function () {
-    document.getElementById("expenseForm").classList.toggle("hidden");
+    var f = document.getElementById("expenseForm");
+    f.classList.toggle("hidden");
+    if (!f.classList.contains("hidden")) setExpenseDateToday();
   });
   document.getElementById("saveExpenseBtn").addEventListener("click", handleAddExpense);
   document.getElementById("shopOpenBtn").addEventListener("click", function () {

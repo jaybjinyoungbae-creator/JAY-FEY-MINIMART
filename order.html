@@ -36,6 +36,7 @@
   .pcard .qty-btn { width: 44px; height: 44px; font-size: 22px; }
   .pcard .qty-val { font-size: 18px; font-weight: 600; }
   .pcard.soldout { opacity: .55; }
+  body.shop-closed .pcard .qty-btn[data-act="plus"] { opacity: .35; }
   .pcard.linked { border: 2px solid #6C5CE0; box-shadow: 0 0 0 4px rgba(108,92,224,.2); }
   .product-row { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #F0EDF8; }
   .product-row:last-child { border-bottom: none; }
@@ -135,6 +136,8 @@
 </div>
 
 <div class="content">
+  <div id="closedBanner" class="hidden" style="background:#FDE8E4;color:#9B2C1D;border-radius:12px;padding:12px 14px;margin-bottom:10px;font-size:15px;font-weight:600;line-height:1.5;">🔒 ร้านปิดรับออเดอร์ชั่วคราว ตอนนี้ยังสั่งของไม่ได้<br>Orders are temporarily closed. Please check back later.</div>
+  <div id="announceBox" class="hidden" style="background:#EEF0FF;color:#3b2f8f;border-radius:12px;padding:12px 14px;margin-bottom:10px;font-size:15px;line-height:1.55;white-space:pre-wrap;word-break:break-word;"></div>
   <div id="connStatus" class="status-banner" style="background:#333; color:#ccc;">🔄 กำลังโหลดสินค้า... / Loading products...</div>
 
   <div id="linkedMsg" class="hidden" style="background:#FFF4E0;color:#8A5A00;border-radius:10px;padding:10px 12px;margin-bottom:10px;font-size:14px;line-height:1.5;"></div>
@@ -260,6 +263,7 @@
   }
 
   /* ---------------- Load shop settings (ชื่อร้าน / เบอร์พร้อมเพย์) ---------------- */
+  var shopClosed = false;
   var allProducts = [];
   var settingsLoaded = false;
   // สินค้าที่ร้านปิดไม่ให้ลูกค้าเห็น: ปิดทั้งหมวด (hiddenCategories) หรือปิดรายตัว (hideOnline)
@@ -308,6 +312,15 @@
       shopSettings = doc.data();
       document.getElementById("shopTitle").textContent = "สั่งของล่วงหน้า / Order - " + (shopSettings.shopName || "ร้านค้า");
     }
+    shopClosed = shopSettings.shopOpen === false;
+    document.getElementById("closedBanner").classList.toggle("hidden", !shopClosed);
+    var ann = [shopSettings.announcement, shopSettings.announcementEn].filter(function (x) { return x && String(x).trim(); }).join("\n");
+    var annEl = document.getElementById("announceBox");
+    annEl.textContent = ann ? "📢 " + ann : "";
+    annEl.classList.toggle("hidden", !ann);
+    var sb = document.getElementById("submitOrderBtn");
+    if (sb) sb.disabled = shopClosed;
+    document.body.classList.toggle("shop-closed", shopClosed);
     settingsLoaded = true;
     applyProducts();
   }, function (err) { console.error("โหลดการตั้งค่าร้านล้มเหลว:", err); settingsLoaded = true; applyProducts(); });
@@ -426,6 +439,7 @@
   }
 
   function changeCartQty(id, act) {
+    if (shopClosed && act === "plus") return false;
     var product = products.find(function (p) { return p.id === id; });
     if (!product) return false;
     var current = cart[id] || 0;
@@ -673,6 +687,7 @@
   });
 
   function submitOrder(paymentMethod, paymentStatus) {
+    if (shopClosed) { alert("ร้านปิดรับออเดอร์ชั่วคราว / Orders are temporarily closed"); return; }
     var room = document.getElementById("roomInput").value.trim();
     var phone = document.getElementById("phoneInput").value.trim();
     var items = getCartItems();

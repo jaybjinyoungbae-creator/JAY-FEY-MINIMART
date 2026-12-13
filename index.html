@@ -401,7 +401,21 @@
       <input id="promptpayIdInput" class="field" placeholder="เช่น 0812345678" />
       <div class="manual-label">ชื่อบัญชีพร้อมเพย์ (แสดงใน QR)</div>
       <input id="merchantNameInput" class="field" placeholder="ชื่อ-นามสกุลเจ้าของบัญชี" />
+      <div class="manual-label">📢 ประกาศบนหน้าสั่งของลูกค้า (เช่น เวลาส่ง ค่าส่ง ขั้นต่ำ — เว้นว่างถ้าไม่ต้องการ)</div>
+      <textarea id="announceInput" class="field" rows="3" maxlength="300" placeholder="ภาษาไทย เช่น ส่งถึงห้อง 18:00–22:00 ค่าส่งฟรีเมื่อซื้อครบ 100 บาท"></textarea>
+      <textarea id="announceEnInput" class="field" rows="3" maxlength="300" placeholder="English (optional) e.g. Delivery 6–10 PM. Free delivery over ฿100."></textarea>
       <button class="btn-primary" id="savePaySettingsBtn">บันทึกการตั้งค่า</button>
+      <div class="manual-label" style="margin-top:14px;">💾 สำรองข้อมูล</div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;">
+        <button class="btn-outline" id="bkJsonBtn" type="button" style="width:auto;padding:8px 12px;font-size:13px;">⬇ สำรองทั้งหมด (.json)</button>
+        <button class="btn-outline" id="bkSalesBtn" type="button" style="width:auto;padding:8px 12px;font-size:13px;">⬇ ยอดขาย (.csv)</button>
+        <button class="btn-outline" id="bkProdBtn" type="button" style="width:auto;padding:8px 12px;font-size:13px;">⬇ สินค้า (.csv)</button>
+        <button class="btn-outline" id="bkRestoreBtn" type="button" style="width:auto;padding:8px 12px;font-size:13px;color:#C1543F;">⬆ กู้คืนจากไฟล์สำรอง</button>
+      </div>
+      <input type="file" id="bkRestoreFile" accept=".json,application/json" style="display:none;" />
+      <div id="bkMsg" style="font-size:13px;color:#8B84A3;margin:6px 0;"></div>
+      <div style="font-size:12px;color:#8B84A3;">ไฟล์ .csv เปิดใน Excel ได้ ส่วนไฟล์ .json ใช้กู้คืนข้อมูลทั้งหมดกลับเข้าแอป ควรสำรองสัปดาห์ละครั้ง แล้วเก็บไฟล์ไว้ใน Google Drive / LINE Keep</div>
+
       <div class="manual-label" style="margin-top:14px;">🔔 เสียงแจ้งเตือน (ตั้งแยกแต่ละเครื่อง)</div>
       <label style="display:flex;align-items:center;gap:8px;margin:4px 0;font-size:14px;">
         <input type="checkbox" id="soundOnChk" style="width:20px;height:20px;" /> <span>เปิดเสียงเมื่อมีออเดอร์ใหม่ / สินค้าใกล้หมด / ข้อเสนอแนะ</span>
@@ -428,6 +442,15 @@
 
   <!-- ===== ORDERS TAB (ออเดอร์สั่งออนไลน์) ===== -->
   <div id="tabOrders" class="hidden">
+    <div class="card shadow" id="shopOpenCard" style="margin-bottom:10px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+        <div>
+          <div class="section-title" style="margin:0;">🏪 รับออเดอร์ออนไลน์</div>
+          <div id="shopOpenSub" style="font-size:13px;color:#8B84A3;"></div>
+        </div>
+        <button id="shopOpenBtn" type="button" style="border:0;border-radius:999px;padding:12px 18px;font-size:15px;font-weight:700;color:#fff;"></button>
+      </div>
+    </div>
     <div class="card shadow">
       <div class="section-title">ออเดอร์สั่งออนไลน์</div>
       <div id="orderEmptyMsg" class="empty-msg hidden">ยังไม่มีออเดอร์เข้ามาครับ</div>
@@ -737,7 +760,7 @@
     if (soon > 0) showAlertBanner("มีสินค้าจะหมดอายุภายใน 7 วัน " + soon + " รายการ");
   }
 
-  var state = { shopName: "ร้านชำของฉัน", products: [], history: [], sales: [], expenses: [], drawer: [], promptpayId: "0930145537", merchantName: "นราวิชญ์ ศรีจันทร์กาศ", hiddenCategories: ["สุรา"] };
+  var state = { shopName: "ร้านชำของฉัน", products: [], history: [], sales: [], expenses: [], drawer: [], promptpayId: "0930145537", merchantName: "นราวิชญ์ ศรีจันทร์กาศ", hiddenCategories: ["สุรา"], shopOpen: true, announcement: "", announcementEn: "" };
   var tab = "sell";
   var activeAdjust = null; // { id, type }  (Products tab)
   var cart = []; // { productId, name, unit, price, cost, qty, stockQty }
@@ -2267,6 +2290,20 @@
     document.getElementById("expenseForm").classList.toggle("hidden");
   });
   document.getElementById("saveExpenseBtn").addEventListener("click", handleAddExpense);
+  document.getElementById("shopOpenBtn").addEventListener("click", function () {
+    var willClose = state.shopOpen !== false;
+    if (willClose && !confirm("ปิดรับออเดอร์ออนไลน์ชั่วคราวใช่ไหมครับ? ลูกค้าจะสั่งของไม่ได้จนกว่าจะเปิดอีกครั้ง")) return;
+    state.shopOpen = !willClose;
+    saveState(); syncShopSettings(); renderShopOpenToggle();
+  });
+  document.getElementById("bkJsonBtn").addEventListener("click", backupJson);
+  document.getElementById("bkSalesBtn").addEventListener("click", backupSalesCsv);
+  document.getElementById("bkProdBtn").addEventListener("click", backupProductsCsv);
+  document.getElementById("bkRestoreBtn").addEventListener("click", function () { document.getElementById("bkRestoreFile").click(); });
+  document.getElementById("bkRestoreFile").addEventListener("change", function () {
+    var f = this.files && this.files[0]; this.value = ""; if (f) restoreFromFile(f);
+  });
+  renderShopOpenToggle();
   (function () {
     var on = document.getElementById("soundOnChk"), rp = document.getElementById("soundRepeatChk");
     on.checked = soundOn(); rp.checked = repeatOn();
@@ -2296,6 +2333,8 @@
   document.getElementById("savePaySettingsBtn").addEventListener("click", function () {
     state.promptpayId = document.getElementById("promptpayIdInput").value.trim();
     state.merchantName = document.getElementById("merchantNameInput").value.trim();
+    state.announcement = document.getElementById("announceInput").value.trim();
+    state.announcementEn = document.getElementById("announceEnInput").value.trim();
     saveState();
     syncShopSettings();
     document.getElementById("paySettingsForm").classList.add("hidden");
@@ -2371,12 +2410,101 @@
     });
   }
 
+  function renderShopOpenToggle() {
+    var btn = document.getElementById("shopOpenBtn");
+    if (!btn) return;
+    var open = state.shopOpen !== false;
+    btn.textContent = open ? "🟢 เปิดอยู่" : "🔴 ปิดอยู่";
+    btn.style.background = open ? "#2E9E6B" : "#C1543F";
+    document.getElementById("shopOpenSub").textContent = open ? "ลูกค้าสั่งของได้ตามปกติ (แตะปุ่มเพื่อปิดรับออเดอร์ชั่วคราว)" : "ลูกค้าเห็นป้าย \"ปิดรับออเดอร์\" และสั่งไม่ได้ (แตะเพื่อเปิด)";
+  }
+
+  /* ---------------- สำรองข้อมูล ---------------- */
+  var BK_COLLECTIONS = ["products", "sales", "expenses", "history", "orders", "drawer", "suggestions"];
+
+  function bkMsg(t, bad) { var el = document.getElementById("bkMsg"); el.textContent = t; el.style.color = bad ? "#C1543F" : "#8B84A3"; }
+  function downloadFile(name, text, mime) {
+    var blob = new Blob([text], { type: mime });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
+  }
+  function csvCell(v) {
+    v = v == null ? "" : String(v);
+    return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+  }
+  function toCsv(rows) { return "\uFEFF" + rows.map(function (r) { return r.map(csvCell).join(","); }).join("\r\n"); }
+  function stamp() { var d = new Date(); return d.getFullYear() + pad2(d.getMonth() + 1) + pad2(d.getDate()) + "-" + pad2(d.getHours()) + pad2(d.getMinutes()); }
+  function fmtDT(ts) { var d = new Date(ts); return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()) + " " + pad2(d.getHours()) + ":" + pad2(d.getMinutes()); }
+
+  function backupJson() {
+    bkMsg("กำลังดึงข้อมูลจากฐานข้อมูล...");
+    var out = { app: "jay-fey-minimart", version: 1, exportedAt: Date.now(), collections: {}, settings: null };
+    var jobs = BK_COLLECTIONS.map(function (c) {
+      return db.collection(c).get().then(function (snap) { out.collections[c] = snap.docs.map(function (d) { var x = d.data(); x.id = x.id || d.id; return x; }); });
+    });
+    jobs.push(db.collection("settings").doc("shop").get().then(function (d) { out.settings = d.exists ? d.data() : null; }));
+    Promise.all(jobs).then(function () {
+      var n = BK_COLLECTIONS.reduce(function (a, c) { return a + out.collections[c].length; }, 0);
+      downloadFile("jayfey-backup-" + stamp() + ".json", JSON.stringify(out), "application/json");
+      bkMsg("✅ สำรองแล้ว " + n + " รายการ (ไฟล์อยู่ในโฟลเดอร์ดาวน์โหลด)");
+    }).catch(function (e) { console.error(e); bkMsg("สำรองไม่สำเร็จ ลองใหม่อีกครั้ง", true); });
+  }
+  function backupSalesCsv() {
+    var rows = [["วันที่เวลา", "รายการสินค้า", "ยอดขาย", "ต้นทุน", "กำไร", "วิธีชำระ"]];
+    state.sales.slice().sort(function (a, b) { return a.ts - b.ts; }).forEach(function (x) {
+      rows.push([fmtDT(x.ts), (x.items || []).map(function (i) { return i.name + " x" + i.qty; }).join(" | "), x.total, x.cost, x.profit, x.method === "promptpay" ? "พร้อมเพย์" : "เงินสด"]);
+    });
+    downloadFile("jayfey-sales-" + stamp() + ".csv", toCsv(rows), "text/csv;charset=utf-8");
+    bkMsg("✅ ส่งออกยอดขาย " + state.sales.length + " บิลแล้ว");
+  }
+  function backupProductsCsv() {
+    var rows = [["ชื่อสินค้า", "ประเภท", "หน่วยขาย", "ต้นทุน/ชิ้น", "ราคาขาย", "คงเหลือ", "บาร์โค้ด", "จุดสั่งซื้อ", "วันหมดอายุ"]];
+    state.products.forEach(function (p) { rows.push([p.name, p.category || "", p.unit || "", p.cost, p.price, p.qty, p.barcode || "", p.low, p.expiry || ""]); });
+    downloadFile("jayfey-products-" + stamp() + ".csv", toCsv(rows), "text/csv;charset=utf-8");
+    bkMsg("✅ ส่งออกสินค้า " + state.products.length + " รายการแล้ว");
+  }
+  function restoreFromFile(file) {
+    var reader = new FileReader();
+    reader.onload = function () {
+      var data;
+      try { data = JSON.parse(reader.result); } catch (e) { bkMsg("ไฟล์นี้อ่านไม่ได้ (ต้องเป็นไฟล์ .json ที่สำรองจากแอปนี้)", true); return; }
+      if (!data || data.app !== "jay-fey-minimart" || !data.collections) { bkMsg("นี่ไม่ใช่ไฟล์สำรองของแอปนี้", true); return; }
+      var n = 0; BK_COLLECTIONS.forEach(function (c) { n += (data.collections[c] || []).length; });
+      if (!confirm("กู้คืนข้อมูล " + n + " รายการจากไฟล์ (สำรองเมื่อ " + fmtDT(data.exportedAt) + ")?\n\nรายการที่มีรหัสเดียวกันจะถูกเขียนทับด้วยข้อมูลในไฟล์ ส่วนรายการที่ไม่อยู่ในไฟล์จะไม่ถูกลบ")) return;
+      bkMsg("กำลังกู้คืน...");
+      var writes = [];
+      BK_COLLECTIONS.forEach(function (c) { (data.collections[c] || []).forEach(function (d) { if (d && d.id) writes.push([c, d]); }); });
+      if (data.settings) writes.push(["settings", Object.assign({ id: "shop" }, data.settings)]);
+      var chain = Promise.resolve();
+      for (var i = 0; i < writes.length; i += 400) {
+        (function (chunk) {
+          chain = chain.then(function () {
+            var batch = db.batch();
+            chunk.forEach(function (w) {
+              var doc = Object.assign({}, w[1]), id = w[0] === "settings" ? "shop" : doc.id;
+              if (w[0] === "settings") delete doc.id;
+              batch.set(db.collection(w[0]).doc(String(id)), doc);
+            });
+            return batch.commit();
+          });
+        })(writes.slice(i, i + 400));
+      }
+      chain.then(function () { bkMsg("✅ กู้คืนแล้ว " + writes.length + " รายการ"); }).catch(function (e) { console.error(e); bkMsg("กู้คืนไม่สำเร็จ: " + (e && e.message || ""), true); });
+    };
+    reader.readAsText(file);
+  }
+
   function syncShopSettings() {
     db.collection("settings").doc("shop").set({
       shopName: state.shopName || "",
       promptpayId: state.promptpayId || "",
       merchantName: state.merchantName || "",
-      hiddenCategories: state.hiddenCategories || []
+      hiddenCategories: state.hiddenCategories || [],
+      shopOpen: state.shopOpen !== false,
+      announcement: state.announcement || "",
+      announcementEn: state.announcementEn || ""
     }).catch(function (err) {
       console.error("sync ตั้งค่าร้านล้มเหลว:", err);
     });
@@ -2739,6 +2867,13 @@
       if (d.promptpayId !== undefined) state.promptpayId = d.promptpayId;
       if (d.merchantName !== undefined) state.merchantName = d.merchantName;
       if (Array.isArray(d.hiddenCategories)) state.hiddenCategories = d.hiddenCategories;
+      if (d.shopOpen !== undefined) state.shopOpen = d.shopOpen !== false;
+      if (d.announcement !== undefined) state.announcement = d.announcement;
+      if (d.announcementEn !== undefined) state.announcementEn = d.announcementEn;
+      renderShopOpenToggle();
+      var an = document.getElementById("announceInput"), ae = document.getElementById("announceEnInput");
+      if (an && document.activeElement !== an) an.value = state.announcement || "";
+      if (ae && document.activeElement !== ae) ae.value = state.announcementEn || "";
       renderHiddenCatChips();
       var nameInput = document.getElementById("shopNameInput");
       if (nameInput && document.activeElement !== nameInput) nameInput.value = state.shopName;

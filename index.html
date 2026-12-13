@@ -367,7 +367,7 @@
           <button class="btn-outline" id="drawerCancelBtn" style="width:auto;padding:0 16px;">ยกเลิก</button>
         </div>
       </div>
-      <div style="font-size:12px;color:#8B84A3;margin-top:10px;">ยอดคำนวณจาก เงินตั้งต้น + ขายเงินสด ± เงินที่ใส่/เอาออก (พร้อมเพย์และรายจ่ายซื้อของไม่นับ)</div>
+      <div style="font-size:12px;color:#8B84A3;margin-top:10px;">แตะรายการด้านล่างเพื่อลบรายการที่ใส่ผิด · ยอดคำนวณจาก เงินตั้งต้น + ขายเงินสด ± เงินที่ใส่/เอาออก (พร้อมเพย์และรายจ่ายซื้อของไม่นับ)</div>
       <div id="drawerLogList" style="margin-top:8px;"></div>
     </div>
 
@@ -633,6 +633,25 @@
     <div class="qr-name" id="qrMerchantName"></div>
     <button class="btn-primary" id="confirmPaidBtn" style="margin-top:14px; background:#4F7FE0;">✓ ลูกค้าจ่ายแล้ว บันทึกการขาย</button>
     <button class="btn-outline" id="cancelQrBtn" style="width:100%; margin-top:8px;">ยกเลิก</button>
+  </div>
+</div>
+
+<!-- แก้ไข/ลบรายจ่ายที่บันทึกไปแล้ว -->
+<div class="qr-overlay hidden" id="expEditOverlay">
+  <div class="qr-card" style="max-width:400px; text-align:left;">
+    <div class="section-title">แก้ไขรายจ่าย</div>
+    <div class="manual-label">จำนวนเงิน (บาท)</div>
+    <input id="xAmount" type="number" inputmode="decimal" class="field" />
+    <div class="manual-label">รายการ</div>
+    <input id="xNote" class="field" />
+    <div class="manual-label">วันที่จ่าย</div>
+    <input id="xDate" type="date" class="field" />
+    <div id="xErr" style="color:#C1543F;font-size:13px;min-height:18px;"></div>
+    <button class="btn-primary" id="xSaveBtn">บันทึกการแก้ไข</button>
+    <div style="display:flex;gap:8px;margin-top:8px;">
+      <button class="btn-outline" id="xCancelBtn" style="flex:1;">ยกเลิก</button>
+      <button class="btn-outline" id="xDeleteBtn" style="flex:1;color:#C1543F;">🗑 ลบรายจ่ายนี้</button>
+    </div>
   </div>
 </div>
 
@@ -1436,7 +1455,9 @@
     (state.drawer || []).slice().sort(function (a, b) { return b.ts - a.ts; }).slice(0, 5).forEach(function (l) {
       var row = document.createElement("div");
       row.style.cssText = "font-size:13px;color:#6B6585;padding:3px 0;";
-      row.textContent = formatTime(l.ts) + " · " + (TL[l.type] || l.type) + " ฿" + formatMoney(l.amount) + (l.note ? " · " + l.note : "");
+      row.textContent = formatTime(l.ts) + " · " + (TL[l.type] || l.type) + " ฿" + formatMoney(l.amount) + (l.note ? " · " + l.note : "") + "  🗑";
+      row.style.cursor = "pointer";
+      row.addEventListener("click", function () { deleteDrawerLog(l.id); });
       list.appendChild(row);
     });
   }
@@ -1755,7 +1776,7 @@
       msg.textContent = "ยังไม่มีรายการรายจ่าย";
       expList.appendChild(msg);
     } else {
-      state.expenses.slice().sort(function (a, b) { return b.ts - a.ts; }).slice(0, 15).forEach(function (e) {
+      state.expenses.slice().sort(function (a, b) { return b.ts - a.ts; }).slice(0, 30).forEach(function (e) {
         var row = document.createElement("div");
         row.className = "history-row";
         row.innerHTML =
@@ -1764,6 +1785,9 @@
         row.querySelector(".history-name").textContent = e.note || "รายจ่าย";
         row.querySelector(".history-meta").textContent = formatTime(e.ts);
         row.querySelector(".history-qty").textContent = "-฿" + formatMoney(e.amount);
+        row.style.cursor = "pointer";
+        row.title = "แตะเพื่อแก้ไข/ลบ";
+        row.addEventListener("click", function () { openExpenseEdit(e.id); });
         expList.appendChild(row);
       });
     }
@@ -1815,6 +1839,58 @@
     foot.innerHTML = '<span>รวมเดือนนี้ (' + tot.bills + ' บิล)</span><span></span>';
     foot.lastChild.textContent = "฿" + formatMoney(tot.revenue) + " · กำไร " + (tot.net < 0 ? "-" : "") + "฿" + formatMoney(Math.abs(tot.net));
     el.appendChild(foot);
+  }
+
+  var editingExpenseId = null;
+  function openExpenseEdit(id) {
+    var e = state.expenses.find(function (x) { return x.id === id; });
+    if (!e) return;
+    editingExpenseId = id;
+    document.getElementById("xAmount").value = e.amount;
+    document.getElementById("xNote").value = e.note || "";
+    var dEl = document.getElementById("xDate");
+    dEl.value = dayKey(e.ts); dEl.max = dayKey(Date.now());
+    document.getElementById("xErr").textContent = "";
+    document.getElementById("expEditOverlay").classList.remove("hidden");
+  }
+  function closeExpenseEdit() { document.getElementById("expEditOverlay").classList.add("hidden"); editingExpenseId = null; }
+  function saveExpenseEdit() {
+    var e = state.expenses.find(function (x) { return x.id === editingExpenseId; });
+    if (!e) { closeExpenseEdit(); return; }
+    var amount = Number(document.getElementById("xAmount").value), err = document.getElementById("xErr");
+    if (!amount || amount <= 0) { err.textContent = "กรอกจำนวนเงินให้ถูกต้อง"; return; }
+    var picked = document.getElementById("xDate").value, today = dayKey(Date.now());
+    var ts = e.ts;
+    if (picked && picked !== dayKey(e.ts)) {
+      if (picked > today) { err.textContent = "เลือกวันที่ในอนาคตไม่ได้"; return; }
+      var pp = picked.split("-");
+      ts = picked === today ? Date.now() : new Date(Number(pp[0]), Number(pp[1]) - 1, Number(pp[2]), 12, 0, 0).getTime();
+    }
+    e.amount = amount; e.note = document.getElementById("xNote").value.trim(); e.ts = ts;
+    syncRecord("expenses", e);
+    saveState(); closeExpenseEdit(); renderAll();
+  }
+  function deleteExpense() {
+    var e = state.expenses.find(function (x) { return x.id === editingExpenseId; });
+    if (!e) { closeExpenseEdit(); return; }
+    if (!confirm("ลบรายจ่าย \"" + (e.note || "รายจ่าย") + "\" ฿" + formatMoney(e.amount) + " ใช่ไหมครับ?")) return;
+    var id = e.id;
+    state.expenses = state.expenses.filter(function (x) { return x.id !== id; });
+    db.collection("expenses").doc(id).delete().catch(function (er) { console.error("ลบรายจ่ายล้มเหลว:", er); });
+    saveState(); closeExpenseEdit(); renderAll();
+  }
+  document.getElementById("xSaveBtn").addEventListener("click", saveExpenseEdit);
+  document.getElementById("xCancelBtn").addEventListener("click", closeExpenseEdit);
+  document.getElementById("xDeleteBtn").addEventListener("click", deleteExpense);
+
+  // รายการเก๊ะ (ตั้งเงินตั้งต้น/ใส่/เอาออก): แตะเพื่อลบรายการที่ใส่ผิด
+  function deleteDrawerLog(id) {
+    var l = state.drawer.find(function (x) { return x.id === id; });
+    if (!l) return;
+    if (!confirm("ลบรายการเก๊ะนี้ใช่ไหมครับ? ยอดเงินในเก๊ะจะคำนวณใหม่\n" + formatTime(l.ts) + " · ฿" + formatMoney(l.amount) + (l.note ? " · " + l.note : ""))) return;
+    state.drawer = state.drawer.filter(function (x) { return x.id !== id; });
+    db.collection("drawer").doc(id).delete().catch(function (er) { console.error("ลบรายการเก๊ะล้มเหลว:", er); });
+    saveState(); renderAll(); updateChangeDisplay();
   }
 
   function setExpenseDateToday() {

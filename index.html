@@ -148,6 +148,8 @@
     display: flex; align-items: center; justify-content: center; padding: 20px;
   }
   .qr-overlay.hidden { display: none; }
+  /* หน้าจอ QR ที่ให้ลูกค้าดู: ทึบ ไม่ให้เห็นตัวเลขของร้านที่อยู่ด้านหลัง */
+  #qrOverlay { background: #1b1530; }
   .qr-card { background: #FFFFFF; border-radius: 16px; padding: 20px; max-width: 320px; width: 100%; text-align: center; }
   .qr-amount { font-size: 22px; font-weight: 700; color: #6C5CE0; margin: 8px 0; }
   .qr-name { font-size: 13px; color: #8B84A3; }
@@ -247,7 +249,6 @@
     <button class="logout-btn" id="logoutBtn" type="button">ออกจากระบบ</button>
   </div>
   <div class="stats-row">
-    <div><div class="label">มูลค่าสต็อก</div><div class="value" id="statValue">฿0</div></div>
     <div><div class="label">รายการสินค้า</div><div class="value" id="statCount">0</div></div>
     <div><div class="label">ใกล้หมด</div><div class="value" id="statLow">0</div></div>
     <div><div class="label">ใกล้หมดอายุ</div><div class="value" id="statExp">0</div></div>
@@ -352,6 +353,11 @@
         <div class="summary-box"><div class="label">เงินสด</div><div class="value" id="sumCash">฿0</div><div class="label" id="sumCashCount">0 บิล</div></div>
         <div class="summary-box"><div class="label">โอน / พร้อมเพย์</div><div class="value" id="sumTransfer">฿0</div><div class="label" id="sumTransferCount">0 บิล</div></div>
       </div>
+    </div>
+
+    <div class="card shadow" style="margin-top:8px;">
+      <div class="section-title">📦 มูลค่าสต็อกคงเหลือ (ราคาทุน)</div>
+      <div id="statValue" style="font-size:26px;font-weight:700;color:#3b2f8f;">฿0</div>
     </div>
 
     <div class="card shadow" id="drawerCard" style="margin-top:8px;">

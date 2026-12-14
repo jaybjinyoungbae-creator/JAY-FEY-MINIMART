@@ -44,8 +44,11 @@
   .row > * { flex: 1; }
   .product-card { margin-top: 8px; }
   .product-top { display: flex; justify-content: space-between; align-items: flex-start; }
-  .product-name { font-weight: 500; font-size: 14px; }
-  .product-meta { font-size: 12px; color: #8B84A3; margin-top: 2px; }
+  .product-name { font-weight: 600; font-size: 17px; line-height: 1.3; }
+  .product-meta { font-size: 14px; color: #8B84A3; margin-top: 2px; }
+  .product-price { font-weight: 700; font-size: 22px; color: #6C5CE0; text-align: right; line-height: 1.1; }
+  .product-stock { font-size: 14px; color: #6B6585; text-align: right; margin-top: 4px; }
+  .product-stock.low { color: #C1543F; font-weight: 600; }
   .product-qty { font-weight: 600; font-size: 18px; text-align: right; }
   .product-qty.low { color: #C1543F; }
   .product-unit { font-size: 12px; color: #8B84A3; text-align: right; }
@@ -72,11 +75,12 @@
   .section-title { font-size: 14px; font-weight: 500; margin-bottom: 8px; }
 
   /* POS / cart */
-  .sell-list-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid #EFEAF7; }
+  .sell-list-row { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid #EFEAF7; }
   .sell-list-row:last-child { border-bottom: none; }
-  .sell-item-name { font-size: 14px; font-weight: 500; }
-  .sell-item-meta { font-size: 12px; color: #8B84A3; }
-  .btn-add-round { background: #6C5CE0; color: #FAF9FC; border-radius: 50%; width: 30px; height: 30px; font-size: 16px; line-height: 1; }
+  .sell-item-name { font-size: 17px; font-weight: 600; line-height: 1.3; }
+  .sell-item-meta { font-size: 14px; color: #8B84A3; }
+  .sell-item-price { font-size: 20px; font-weight: 700; color: #6C5CE0; line-height: 1.2; }
+  .btn-add-round { background: #6C5CE0; color: #FAF9FC; border-radius: 50%; width: 46px; height: 46px; font-size: 26px; line-height: 1; }
   .btn-add-round:disabled { background: #D9D4E8; }
   .cart-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid #EFEAF7; }
   .cart-row:last-child { border-bottom: none; }
@@ -162,7 +166,7 @@
 
   /* หน้าขาย: ปุ่มตะกร้าลอย + ป๊อปอัพ + แถบคิดเงิน + หน้าต่างตะกร้า */
   .cart-fab {
-    position: fixed; top: calc(env(safe-area-inset-top, 0px) + 10px); right: 12px; z-index: 40;
+    position: fixed; top: calc(env(safe-area-inset-top, 0px) + 112px); right: 12px; z-index: 40;
     width: 48px; height: 48px; border-radius: 50%; border: none; background: #FFFFFF; color: #6C5CE0;
     box-shadow: 0 2px 10px rgba(36,31,51,0.28); display: flex; align-items: center; justify-content: center; padding: 0;
   }
@@ -275,6 +279,9 @@
       <input id="searchInput" class="search-input" placeholder="ค้นหาชื่อสินค้า หรือบาร์โค้ด..." />
     </div>
     <div id="categoryChips" style="display:flex; gap:6px; overflow-x:auto; padding:8px 2px; margin-top:2px;"></div>
+    <label style="display:flex;align-items:center;gap:8px;margin:6px 2px 0;font-size:13px;color:#6B6585;">
+      <input type="checkbox" id="showCostChk" style="width:18px;height:18px;" /> <span>แสดงต้นทุนในรายการ (ปกติซ่อนไว้)</span>
+    </label>
     <button class="btn-primary" id="toggleAddBtn" style="margin-top:12px;">+ เพิ่มสินค้าใหม่</button>
     <button class="btn-outline" id="scanForStockBtn" style="width:100%; margin-top:8px;">📷 สแกนบาร์โค้ดเพื่อรับเข้า/จ่ายออก</button>
     <button class="btn-outline" id="importCsvBtn" style="width:100%; margin-top:8px;">📥 นำเข้าสินค้าจากไฟล์ CSV (Excel)</button>
@@ -963,7 +970,7 @@
       if (p.image) {
         var thumb = document.createElement("img");
         thumb.src = p.image;
-        thumb.style.cssText = "width:44px; height:44px; object-fit:cover; border-radius:8px; flex-shrink:0;";
+        thumb.style.cssText = "width:64px; height:64px; object-fit:cover; border-radius:10px; flex-shrink:0;";
         leftGroup.appendChild(thumb);
       }
       var left = document.createElement("div");
@@ -972,8 +979,9 @@
         '<div class="product-meta"></div>' +
         (p.barcode ? '<div class="product-meta"></div>' : "");
       left.querySelector(".product-name").textContent = p.name;
+      // ต้นทุนซ่อนไว้ (เห็นได้ในหน้าแก้ไขสินค้า) ถ้าอยากเห็นในรายการ เปิดสวิตช์ "แสดงต้นทุน" ด้านบน
       left.querySelectorAll(".product-meta")[0].textContent =
-        "ทุน ฿" + formatMoney(p.cost) + " · ขาย ฿" + formatMoney(p.price) + " / " + p.unit;
+        p.unit + (showCostInList() ? " · ทุน ฿" + formatMoney(p.cost) : "");
       if (p.barcode) left.querySelectorAll(".product-meta")[1].textContent = "รหัส " + p.barcode;
       var es = expiryStatus(p);
       if (es) {
@@ -986,10 +994,12 @@
       }
 
       var right = document.createElement("div");
-      right.innerHTML = '<div class="product-qty"></div><div class="product-unit"></div>';
-      right.querySelector(".product-qty").textContent = p.qty;
-      right.querySelector(".product-qty").className = "product-qty" + (isLow ? " low" : "");
-      right.querySelector(".product-unit").textContent = p.unit;
+      right.style.flexShrink = "0";
+      right.style.marginLeft = "8px";
+      right.innerHTML = '<div class="product-price"></div><div class="product-stock"></div>';
+      right.querySelector(".product-price").textContent = "฿" + formatMoney(p.price);
+      right.querySelector(".product-stock").className = "product-stock" + (isLow ? " low" : "");
+      right.querySelector(".product-stock").textContent = "เหลือ " + p.qty + " " + p.unit;
 
       top.appendChild(leftGroup);
       leftGroup.appendChild(left);
@@ -1296,17 +1306,18 @@
       if (p.image) {
         thumb = document.createElement("img");
         thumb.src = p.image;
-        thumb.style.cssText = "width:44px; height:44px; object-fit:cover; border-radius:8px; flex-shrink:0; border:1px solid #E6E1F2;";
+        thumb.style.cssText = "width:64px; height:64px; object-fit:cover; border-radius:10px; flex-shrink:0; border:1px solid #E6E1F2;";
       } else {
         thumb = document.createElement("div");
         thumb.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg>';
-        thumb.style.cssText = "width:44px; height:44px; border-radius:8px; flex-shrink:0; background:#F1EEFB; color:#B7B0D3; display:flex; align-items:center; justify-content:center;";
+        thumb.style.cssText = "width:64px; height:64px; border-radius:10px; flex-shrink:0; background:#F1EEFB; color:#B7B0D3; display:flex; align-items:center; justify-content:center;";
       }
       var left = document.createElement("div");
       left.style.minWidth = "0";
-      left.innerHTML = '<div class="sell-item-name"></div><div class="sell-item-meta"></div>';
+      left.innerHTML = '<div class="sell-item-name"></div><div class="sell-item-price"></div><div class="sell-item-meta"></div>';
       left.querySelector(".sell-item-name").textContent = p.name;
-      left.querySelector(".sell-item-meta").textContent = "฿" + formatMoney(p.price) + " / " + p.unit + " · เหลือ " + p.qty;
+      left.querySelector(".sell-item-price").textContent = "฿" + formatMoney(p.price) + " / " + p.unit;
+      left.querySelector(".sell-item-meta").textContent = "เหลือ " + p.qty;
       var sellExp = expiryStatus(p);
       if (sellExp && sellExp.level !== "ok") {
         var sellExpLine = document.createElement("div");
@@ -2380,6 +2391,11 @@
     if (!f.classList.contains("hidden")) setExpenseDateToday();
   });
   document.getElementById("saveExpenseBtn").addEventListener("click", handleAddExpense);
+  (function () {
+    var c = document.getElementById("showCostChk");
+    c.checked = showCostInList();
+    c.addEventListener("change", function () { try { localStorage.setItem("pos-show-cost", c.checked ? "on" : "off"); } catch (e) {} renderAll(); });
+  })();
   document.getElementById("shopOpenBtn").addEventListener("click", function () {
     var willClose = state.shopOpen !== false;
     if (willClose && !confirm("ปิดรับออเดอร์ออนไลน์ชั่วคราวใช่ไหมครับ? ลูกค้าจะสั่งของไม่ได้จนกว่าจะเปิดอีกครั้ง")) return;
@@ -3396,6 +3412,8 @@
     var warn = hiddenWarn();
     copyText(info.text).then(function () { shareMsg("✅ คัดลอกแล้ว นำไปวางใน LINE ได้เลย" + warn); }).catch(function () { shareMsg("คัดลอกไม่สำเร็จ ลิงก์: " + info.url); });
   });
+
+  function showCostInList() { try { return localStorage.getItem("pos-show-cost") === "on"; } catch (e) { return false; } }
 
   function openEditDialog(id) {
     var p = state.products.find(function (x) { return x.id === id; });

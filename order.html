@@ -71,9 +71,9 @@
 
   .overlay {
     position: fixed; inset: 0; background: rgba(36,31,51,0.55); display: flex; align-items: center; justify-content: center;
-    z-index: 50; padding: 16px;
+    z-index: 50; padding: 16px; overflow-y: auto; -webkit-overflow-scrolling: touch;
   }
-  .overlay-box { background: #FFFFFF; border-radius: 14px; padding: 20px; max-width: 340px; width: 100%; text-align: center; }
+  .overlay-box { background: #FFFFFF; border-radius: 14px; padding: 20px; max-width: 340px; width: 100%; text-align: center; margin: auto; }
   .overlay-box h3 { margin: 0 0 8px; font-size: 16px; }
   .overlay-box p { font-size: 13px; color: #8B84A3; margin: 4px 0 14px; }
   .qr-area { display: flex; justify-content: center; margin: 10px 0; }
@@ -209,7 +209,8 @@
 
     <div style="text-align:left; margin-top:12px;">
       <div style="font-size:13px; font-weight:500; margin-bottom:6px;">แนบรูปสลิปการโอน / Attach transfer slip (required)</div>
-      <input type="file" accept="image/*" capture="environment" id="slipFileInput" class="field" style="padding:8px;" />
+      <input type="file" accept="image/*" id="slipFileInput" class="field" style="padding:12px 8px; font-size:15px;" />
+      <div style="font-size:11px; color:#8B84A3; margin-top:4px;">เลือกรูปสลิปจากแกลเลอรี หรือถ่ายรูปก็ได้ / Choose from gallery or take a photo</div>
       <div id="slipPreviewArea" style="margin-top:6px;"></div>
     </div>
 
@@ -642,8 +643,10 @@
   /* ---------------- แนบรูปสลิป (บีบอัดฝั่ง client แล้วเก็บเป็น base64 ใน Firestore เลย ไม่ต้องใช้ Firebase Storage) ---------------- */
   function compressImage(file, callback) {
     var reader = new FileReader();
+    reader.onerror = function () { callback(null); };
     reader.onload = function (e) {
       var img = new Image();
+      img.onerror = function () { callback(null); };
       img.onload = function () {
         var maxWidth = 800;
         var scale = Math.min(1, maxWidth / img.width);
@@ -673,6 +676,12 @@
     previewArea.innerHTML = '<div style="font-size:12px; color:#8B84A3;">กำลังบีบอัดรูป...</div>';
     confirmBtn.disabled = true;
     compressImage(file, function (dataUrl) {
+      if (!dataUrl) {
+        pendingSlipImage = null;
+        previewArea.innerHTML = '<div style="font-size:12px; color:#C1543F;">เปิดรูปนี้ไม่ได้ ลองเลือกรูปอื่น หรือแคปหน้าจอสลิปแล้วเลือกใหม่<br>Cannot read this image. Please pick another or take a screenshot of the slip.</div>';
+        confirmBtn.disabled = true;
+        return;
+      }
       pendingSlipImage = dataUrl;
       previewArea.innerHTML = '<img src="' + dataUrl + '" style="max-width:100%; border-radius:8px; border:1px solid #E6E1F2;" />';
       confirmBtn.disabled = false;

@@ -360,6 +360,11 @@
       <div id="statValue" style="font-size:26px;font-weight:700;color:#3b2f8f;">฿0</div>
     </div>
 
+    <div class="card shadow" style="margin-top:8px;">
+      <div class="section-title">🧾 บิลขายล่าสุด (แตะบิลเพื่อแก้วิธีจ่ายเงิน)</div>
+      <div id="recentSalesList"></div>
+    </div>
+
     <div class="card shadow" id="drawerCard" style="margin-top:8px;">
       <div class="section-title">💰 เงินสดในเก๊ะ / เงินทอน</div>
       <div id="drawerBalance" style="font-size:30px;font-weight:700;color:#3b2f8f;">—</div>
@@ -679,6 +684,12 @@
 <!-- ถ่ายรูปตอนส่งของเสร็จ -->
 <div class="qr-overlay hidden" id="deliveryPhotoOverlay">
   <div class="qr-card" style="text-align:left;">
+    <div class="section-title" style="text-align:center;">💰 ลูกค้าจ่ายเงินด้วยวิธีไหน?</div>
+    <div class="pay-toggle" id="doneMethodToggle" style="display:flex;gap:8px;margin:6px 0 4px;">
+      <button type="button" id="doneCashBtn" style="flex:1;padding:12px 6px;border-radius:10px;border:1px solid #E6E1F2;font-size:15px;">💵 เงินสด</button>
+      <button type="button" id="doneTransferBtn" style="flex:1;padding:12px 6px;border-radius:10px;border:1px solid #E6E1F2;font-size:15px;">📱 โอน/พร้อมเพย์</button>
+    </div>
+    <div id="doneMethodNote" style="font-size:12px;color:#8B84A3;margin-bottom:12px;"></div>
     <div class="section-title" style="text-align:center;">📷 ถ่ายรูปตอนส่งของ (ไม่บังคับ)</div>
     <div style="font-size:12px; color:#8B84A3; text-align:center; margin-bottom:10px;">รูปนี้จะไปโชว์ในหน้าติดตามออเดอร์ของลูกค้า เป็นหลักฐานว่าส่งถึงแล้ว</div>
     <input type="file" accept="image/*" capture="environment" id="deliveryPhotoInput" class="field" style="padding:8px;" />
@@ -1450,6 +1461,36 @@
     count: "นับเงินจริงในเก๊ะ แล้วใส่จำนวนที่นับได้"
   };
 
+  function renderRecentSales() {
+    var el = document.getElementById("recentSalesList");
+    if (!el) return;
+    el.innerHTML = "";
+    var list = state.sales.slice().sort(function (a, b) { return b.ts - a.ts; }).slice(0, 20);
+    if (list.length === 0) { el.innerHTML = '<div class="empty-msg">ยังไม่มีบิลขาย</div>'; return; }
+    list.forEach(function (x) {
+      var pp = x.method === "promptpay";
+      var row = document.createElement("div");
+      row.className = "history-row";
+      row.style.cursor = "pointer";
+      row.innerHTML = '<div style="min-width:0;"><div class="history-name"></div><div class="history-meta"></div></div>' +
+        '<div style="text-align:right;flex-shrink:0;margin-left:8px;"><div class="history-qty" style="color:#3b2f8f;"></div><div class="history-meta d-m"></div></div>';
+      row.querySelector(".history-name").textContent = (x.items || []).map(function (i) { return i.name + " x" + i.qty; }).join(", ") || "บิลขาย";
+      row.querySelector(".history-meta").textContent = formatTime(x.ts) + (x.note ? " · " + x.note : "");
+      row.querySelector(".history-qty").textContent = "฿" + formatMoney(x.total);
+      var m = row.querySelector(".d-m");
+      m.textContent = pp ? "📱 โอน/พร้อมเพย์" : "💵 เงินสด";
+      m.style.color = pp ? "#2F6FD0" : "#3F8F6C";
+      row.addEventListener("click", function () {
+        var to = pp ? "เงินสด" : "โอน/พร้อมเพย์";
+        if (!confirm("เปลี่ยนบิล ฿" + formatMoney(x.total) + " (" + formatTime(x.ts) + ") จาก " + (pp ? "โอน/พร้อมเพย์" : "เงินสด") + " เป็น " + to + " ใช่ไหมครับ?\n\nยอดเงินสดในเก๊ะและสรุปเงินสด/โอนจะคำนวณใหม่")) return;
+        x.method = pp ? "cash" : "promptpay";
+        syncRecord("sales", x);
+        saveState(); renderAll(); updateChangeDisplay();
+      });
+      el.appendChild(row);
+    });
+  }
+
   function renderDrawer() {
     var balEl = document.getElementById("drawerBalance");
     if (!balEl) return;
@@ -1985,6 +2026,7 @@
     renderProductList();
     renderSummary();
     renderDrawer();
+    renderRecentSales();
     renderHistory();
   }
 
@@ -2797,7 +2839,21 @@
     });
   }
 
-  function completeOrder(order, deliveryPhoto) {
+  var doneMethod = "cash";
+  function setDoneMethod(m) {
+    doneMethod = m;
+    var c = document.getElementById("doneCashBtn"), t = document.getElementById("doneTransferBtn");
+    c.style.background = m === "cash" ? "#6C5CE0" : "#fff"; c.style.color = m === "cash" ? "#fff" : "#6B6585";
+    t.style.background = m === "promptpay" ? "#6C5CE0" : "#fff"; t.style.color = m === "promptpay" ? "#fff" : "#6B6585";
+    document.getElementById("doneMethodNote").textContent = m === "cash"
+      ? "บันทึกเป็นเงินสด — ยอดจะเข้าเงินในเก๊ะ"
+      : "บันทึกเป็นโอน/พร้อมเพย์ — ไม่นับเข้าเงินสดในเก๊ะ";
+  }
+  document.getElementById("doneCashBtn").addEventListener("click", function () { setDoneMethod("cash"); });
+  document.getElementById("doneTransferBtn").addEventListener("click", function () { setDoneMethod("promptpay"); });
+
+  function completeOrder(order, deliveryPhoto, method) {
+    method = method || (order.paymentMethod === "qr" ? "promptpay" : "cash");
     // บันทึกเป็นยอดขายของร้าน (เพื่อให้ไปรวมในสรุปยอด/กำไร)
     var ts = Date.now();
     var items = order.items.map(function (it) {
@@ -2807,7 +2863,7 @@
     var totalCost = items.reduce(function (sum, it) { return sum + it.cost * it.qty; }, 0);
     addSale({
       id: uid(), ts: ts, items: items, total: order.total, cost: totalCost,
-      profit: order.total - totalCost, method: order.paymentMethod === "qr" ? "promptpay" : "cash",
+      profit: order.total - totalCost, method: method,
       note: "ออเดอร์ออนไลน์ - ห้อง " + order.room
     });
     addHistory({
@@ -2816,7 +2872,7 @@
     });
     saveState();
     renderAll();
-    var updateData = { status: "done" };
+    var updateData = { status: "done", paidMethod: method };
     if (deliveryPhoto) updateData.deliveryPhoto = deliveryPhoto;
     db.collection("orders").doc(order.id).update(updateData).catch(function (err) {
       console.error("อัปเดตสถานะออเดอร์ล้มเหลว:", err);
@@ -2831,6 +2887,7 @@
     pendingDeliveryPhoto = null;
     document.getElementById("deliveryPhotoInput").value = "";
     document.getElementById("deliveryPhotoPreview").innerHTML = "";
+    setDoneMethod(order.paymentMethod === "qr" ? "promptpay" : "cash");
     document.getElementById("deliveryPhotoOverlay").classList.remove("hidden");
   }
 
@@ -2847,7 +2904,7 @@
 
   document.getElementById("confirmDeliveredBtn").addEventListener("click", function () {
     document.getElementById("deliveryPhotoOverlay").classList.add("hidden");
-    if (pendingCompleteOrder) completeOrder(pendingCompleteOrder, pendingDeliveryPhoto);
+    if (pendingCompleteOrder) completeOrder(pendingCompleteOrder, pendingDeliveryPhoto, doneMethod);
     pendingCompleteOrder = null;
     pendingDeliveryPhoto = null;
   });

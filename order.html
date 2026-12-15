@@ -136,6 +136,7 @@
 </div>
 
 <div class="content">
+  <a id="lastOrderLink" class="hidden" href="#" style="display:block;background:#EDEAFB;color:#4b3fc0;border-radius:12px;padding:12px 14px;margin-bottom:10px;font-size:15px;font-weight:600;text-decoration:none;text-align:center;">📦 ดูสถานะออเดอร์ล่าสุดของฉัน / My latest order</a>
   <div id="closedBanner" class="hidden" style="background:#FDE8E4;color:#9B2C1D;border-radius:12px;padding:12px 14px;margin-bottom:10px;font-size:15px;font-weight:600;line-height:1.5;">🔒 ร้านปิดรับออเดอร์ชั่วคราว ตอนนี้ยังสั่งของไม่ได้<br>Orders are temporarily closed. Please check back later.</div>
   <div id="announceBox" class="hidden" style="background:#EEF0FF;color:#3b2f8f;border-radius:12px;padding:12px 14px;margin-bottom:10px;font-size:15px;line-height:1.55;white-space:pre-wrap;word-break:break-word;"></div>
   <div id="connStatus" class="status-banner" style="background:#333; color:#ccc;">🔄 กำลังโหลดสินค้า... / Loading products...</div>
@@ -221,7 +222,8 @@
 
 <!-- Order submitted overlay -->
 <div class="overlay hidden" id="doneOverlay">
-  <div class="overlay-box">
+  <div class="overlay-box" style="position:relative;">
+    <button id="closeDoneX" aria-label="close" style="position:absolute;top:8px;right:10px;border:0;background:none;font-size:26px;line-height:1;color:#8B84A3;padding:6px 10px;">×</button>
     <h3>✅ ส่งออเดอร์เรียบร้อย / Order sent</h3>
     <p id="doneMsg">ร้านได้รับออเดอร์ของคุณแล้ว รอสักครู่ทางร้านจะจัดของและนำไปส่งที่ห้องครับ<br>The shop has received your order and will deliver to your room shortly.</p>
     <a id="trackLink" href="#" style="display:block;">
@@ -774,6 +776,8 @@
       renderProductList();
       renderCartBar();
       document.getElementById("trackLink").href = "track.html?id=" + orderId;
+      try { localStorage.setItem("lastOrderId", orderId); } catch (e) {}
+      showLastOrderLink();
       document.getElementById("doneOverlay").classList.remove("hidden");
     }).catch(function (err) {
       alert("ส่งออเดอร์ไม่สำเร็จ: " + err.message);
@@ -783,9 +787,17 @@
     });
   }
 
-  document.getElementById("closeDoneBtn").addEventListener("click", function () {
-    document.getElementById("doneOverlay").classList.add("hidden");
-  });
+  function closeDone() { document.getElementById("doneOverlay").classList.add("hidden"); }
+  document.getElementById("closeDoneBtn").addEventListener("click", closeDone);
+  document.getElementById("closeDoneX").addEventListener("click", closeDone);
+  document.getElementById("doneOverlay").addEventListener("click", function (e) { if (e.target === this) closeDone(); });
+
+  function showLastOrderLink() {
+    var a = document.getElementById("lastOrderLink"), id = null;
+    try { id = localStorage.getItem("lastOrderId"); } catch (e) {}
+    if (id) { a.href = "track.html?id=" + encodeURIComponent(id); a.classList.remove("hidden"); }
+  }
+  showLastOrderLink();
 </script>
 </body>
 </html>

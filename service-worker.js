@@ -1,4 +1,4 @@
-const CACHE_NAME = "pos-stock-v33";
+const CACHE_NAME = "pos-stock-v34";
 const FILES_TO_CACHE = ["./", "./index.html", "./manifest.json", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", (event) => {

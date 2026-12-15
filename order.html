@@ -593,6 +593,41 @@
     var len = value.length.toString().padStart(2, "0");
     return id + len + value;
   }
+
+  // ---- QR K SHOP (ธนาคารกสิกรไทย) ----
+  // เทมเพลตคือข้อมูลใน QR รับเงินแบบคงที่ของร้านจากแอป K SHOP (Biller ID + เลขอ้างอิงของร้าน)
+  // เราแปลงเป็นแบบ "ระบุยอดเงิน" โดยเปลี่ยน tag 01 เป็น 12 และใส่ยอดใน tag 54 แล้วคำนวณ CRC ใหม่
+  var KSHOP_TEMPLATE = "00020101021130810016A00000067701011201150107536000315010214KB0000023871100320KPS004KB00000238711031690016A00000067701011301030040214KB0000023871100420KPS004KB00000238711053037645802TH630413CC";
+  function parseTlv(str) {
+    var out = [], i = 0;
+    while (i + 4 <= str.length) {
+      var id = str.substr(i, 2), len = parseInt(str.substr(i + 2, 2), 10);
+      if (isNaN(len)) return null;
+      out.push({ id: id, value: str.substr(i + 4, len) });
+      i += 4 + len;
+    }
+    return out;
+  }
+  function buildKShopPayload(amount) {
+    var tags = parseTlv(KSHOP_TEMPLATE);
+    if (!tags) return null;
+    var out = "", amountDone = false;
+    tags.forEach(function (t) {
+      if (t.id === "63" || t.id === "54") return;
+      var v = t.value;
+      if (t.id === "01") v = "12";
+      if (t.id === "58" && !amountDone) { out += tlv("54", Number(amount).toFixed(2)); amountDone = true; }
+      out += tlv(t.id, v);
+    });
+    if (!amountDone) out += tlv("54", Number(amount).toFixed(2));
+    out += "6304";
+    return out + crc16ccitt(out);
+  }
+
+  function buildShopQrPayload(total) {
+    if (shopSettings.qrMode === "phone") return shopSettings.promptpayId ? buildPromptPayPayload(shopSettings.promptpayId, total) : null;
+    return buildKShopPayload(total);
+  }
   function buildPromptPayPayload(phone, amount) {
     var digits = (phone || "").replace(/\D/g, "");
     if (digits.charAt(0) === "0") digits = digits.slice(1);
@@ -657,11 +692,11 @@
       document.getElementById("qrAmount").textContent = "฿" + formatMoney(total);
       var area = document.getElementById("qrCanvasArea");
       area.innerHTML = "";
-      if (!shopSettings.promptpayId) {
+      var payload = buildShopQrPayload(total);
+      if (!payload) {
         area.innerHTML = '<div style="color:#C1543F; font-size:13px;">ร้านยังไม่ได้ตั้งค่าเบอร์พร้อมเพย์ กรุณาเลือกจ่ายเงินสดแทน</div>';
       } else {
         document.getElementById("qrMerchantName").textContent = shopSettings.merchantName ? "บัญชี: " + shopSettings.merchantName : "";
-        var payload = buildPromptPayPayload(shopSettings.promptpayId, total);
         new QRCode(area, { text: payload, width: 220, height: 220, correctLevel: QRCode.CorrectLevel.M });
       }
       // รีเซ็ตสถานะแนบสลิปทุกครั้งที่เปิดหน้าจ่ายเงินใหม่

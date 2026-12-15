@@ -413,7 +413,12 @@
 
     <button class="settings-toggle-link" id="toggleSettingsBtn">⚙ ตั้งค่าร้าน (พร้อมเพย์ / ซ่อนหมวดจากลูกค้า)</button>
     <div class="card hidden" id="paySettingsForm" style="margin-top:4px;">
-      <div class="manual-label">เบอร์พร้อมเพย์ของร้าน</div>
+      <div class="manual-label">QR รับเงินที่แสดงให้ลูกค้าสแกน</div>
+      <select id="qrModeSelect" class="field">
+        <option value="kshop">QR ร้านจาก K SHOP (แนะนำ — เงินเข้า K SHOP และมีแจ้งเตือนรับเงิน)</option>
+        <option value="phone">พร้อมเพย์เบอร์โทร (แบบเดิม)</option>
+      </select>
+      <div class="manual-label">เบอร์พร้อมเพย์ของร้าน (ใช้เมื่อเลือกแบบเบอร์โทรเท่านั้น)</div>
       <input id="promptpayIdInput" class="field" placeholder="เช่น 0812345678" />
       <div class="manual-label">ชื่อบัญชีพร้อมเพย์ (แสดงใน QR)</div>
       <input id="merchantNameInput" class="field" placeholder="ชื่อ-นามสกุลเจ้าของบัญชี" />
@@ -801,7 +806,7 @@
     if (soon > 0) showAlertBanner("มีสินค้าจะหมดอายุภายใน 7 วัน " + soon + " รายการ");
   }
 
-  var state = { shopName: "ร้านชำของฉัน", products: [], history: [], sales: [], expenses: [], drawer: [], promptpayId: "0930145537", merchantName: "นราวิชญ์ ศรีจันทร์กาศ", hiddenCategories: ["สุรา"], shopOpen: true, announcement: "", announcementEn: "" };
+  var state = { shopName: "ร้านชำของฉัน", products: [], history: [], sales: [], expenses: [], drawer: [], promptpayId: "0930145537", merchantName: "นราวิชญ์ ศรีจันทร์กาศ", hiddenCategories: ["สุรา"], qrMode: "kshop", shopOpen: true, announcement: "", announcementEn: "" };
   var tab = "sell";
   var activeAdjust = null; // { id, type }  (Products tab)
   var cart = []; // { productId, name, unit, price, cost, qty, stockQty }
@@ -838,6 +843,7 @@
         state.drawer = data.drawer || [];
         state.promptpayId = data.promptpayId || state.promptpayId;
         state.merchantName = data.merchantName || state.merchantName;
+        if (data.qrMode) state.qrMode = data.qrMode;
         if (Array.isArray(data.hiddenCategories)) state.hiddenCategories = data.hiddenCategories;
       }
     } catch (e) {}
@@ -1725,6 +1731,42 @@
     return payload + crc;
   }
 
+
+  // ---- QR K SHOP (ธนาคารกสิกรไทย) ----
+  // เทมเพลตคือข้อมูลใน QR รับเงินแบบคงที่ของร้านจากแอป K SHOP (Biller ID + เลขอ้างอิงของร้าน)
+  // เราแปลงเป็นแบบ "ระบุยอดเงิน" โดยเปลี่ยน tag 01 เป็น 12 และใส่ยอดใน tag 54 แล้วคำนวณ CRC ใหม่
+  var KSHOP_TEMPLATE = "00020101021130810016A00000067701011201150107536000315010214KB0000023871100320KPS004KB00000238711031690016A00000067701011301030040214KB0000023871100420KPS004KB00000238711053037645802TH630413CC";
+  function parseTlv(str) {
+    var out = [], i = 0;
+    while (i + 4 <= str.length) {
+      var id = str.substr(i, 2), len = parseInt(str.substr(i + 2, 2), 10);
+      if (isNaN(len)) return null;
+      out.push({ id: id, value: str.substr(i + 4, len) });
+      i += 4 + len;
+    }
+    return out;
+  }
+  function buildKShopPayload(amount) {
+    var tags = parseTlv(KSHOP_TEMPLATE);
+    if (!tags) return null;
+    var out = "", amountDone = false;
+    tags.forEach(function (t) {
+      if (t.id === "63" || t.id === "54") return;
+      var v = t.value;
+      if (t.id === "01") v = "12";
+      if (t.id === "58" && !amountDone) { out += tlv("54", Number(amount).toFixed(2)); amountDone = true; }
+      out += tlv(t.id, v);
+    });
+    if (!amountDone) out += tlv("54", Number(amount).toFixed(2));
+    out += "6304";
+    return out + crc16ccitt(out);
+  }
+
+  function buildShopQrPayload(total) {
+    if (state.qrMode === "phone") return state.promptpayId ? buildPromptPayPayload(state.promptpayId, total) : null;
+    return buildKShopPayload(total);
+  }
+
   function openQrPayment() {
     var total = cart.reduce(function (sum, c) { return sum + c.price * c.qty; }, 0);
     if (total <= 0) return;
@@ -1732,12 +1774,12 @@
     document.getElementById("qrMerchantName").textContent = state.merchantName ? "บัญชี: " + state.merchantName : "";
     var area = document.getElementById("qrCanvasArea");
     area.innerHTML = "";
-    if (!state.promptpayId) {
+    var payload = buildShopQrPayload(total);
+    if (!payload) {
       area.innerHTML = '<div style="color:#C1543F; font-size:13px;">ยังไม่ได้ตั้งค่าเบอร์พร้อมเพย์ (ไปที่แท็บสรุป > ตั้งค่า)</div>';
     } else if (typeof QRCode === "undefined") {
       area.innerHTML = '<div style="color:#C1543F; font-size:13px;">โหลดไลบรารี QR ไม่สำเร็จ ตรวจสอบอินเทอร์เน็ต</div>';
     } else {
-      var payload = buildPromptPayPayload(state.promptpayId, total);
       new QRCode(area, { text: payload, width: 220, height: 220, correctLevel: QRCode.CorrectLevel.M });
     }
     document.getElementById("qrOverlay").classList.remove("hidden");
@@ -2481,12 +2523,14 @@
       renderHiddenCatChips();
       document.getElementById("promptpayIdInput").value = state.promptpayId || "";
       document.getElementById("merchantNameInput").value = state.merchantName || "";
+      document.getElementById("qrModeSelect").value = state.qrMode || "kshop";
     }
     form.classList.toggle("hidden");
   });
   document.getElementById("savePaySettingsBtn").addEventListener("click", function () {
     state.promptpayId = document.getElementById("promptpayIdInput").value.trim();
     state.merchantName = document.getElementById("merchantNameInput").value.trim();
+    state.qrMode = document.getElementById("qrModeSelect").value;
     state.announcement = document.getElementById("announceInput").value.trim();
     state.announcementEn = document.getElementById("announceEnInput").value.trim();
     saveState();
@@ -2655,6 +2699,7 @@
       shopName: state.shopName || "",
       promptpayId: state.promptpayId || "",
       merchantName: state.merchantName || "",
+      qrMode: state.qrMode || "kshop",
       hiddenCategories: state.hiddenCategories || [],
       shopOpen: state.shopOpen !== false,
       announcement: state.announcement || "",
@@ -3035,6 +3080,7 @@
       if (d.shopName) state.shopName = d.shopName;
       if (d.promptpayId !== undefined) state.promptpayId = d.promptpayId;
       if (d.merchantName !== undefined) state.merchantName = d.merchantName;
+      if (d.qrMode) { state.qrMode = d.qrMode; var qm = document.getElementById("qrModeSelect"); if (qm) qm.value = d.qrMode; }
       if (Array.isArray(d.hiddenCategories)) state.hiddenCategories = d.hiddenCategories;
       if (d.shopOpen !== undefined) state.shopOpen = d.shopOpen !== false;
       if (d.announcement !== undefined) state.announcement = d.announcement;

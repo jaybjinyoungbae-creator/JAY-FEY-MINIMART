@@ -71,6 +71,11 @@
   }
   .tabbar button svg { width: 21px; height: 21px; }
   .tabbar button.active { color: #6C5CE0; border-top-color: #6C5CE0; }
+
+  .coll-title { cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 8px; user-select: none; -webkit-user-select: none; }
+  .coll-arrow { flex-shrink: 0; width: 28px; height: 28px; border-radius: 50%; background: #EDEAFB; color: #6C5CE0; display: flex; align-items: center; justify-content: center; font-size: 13px; transition: transform .15s; }
+  .coll-card.open .coll-arrow { transform: rotate(180deg); }
+  .coll-card:not(.open) > .coll-body { display: none; }
   .hidden { display: none; }
   .section-title { font-size: 14px; font-weight: 500; margin-bottom: 8px; }
 
@@ -347,7 +352,7 @@
       <div class="cart-total-row"><span>กำไรสุทธิ</span><span id="sumNetProfit">฿0</span></div>
     </div>
 
-    <div class="card" style="margin-top:8px;">
+    <div class="card" style="margin-top:8px;" data-coll="pay" data-coll-default="open">
       <div class="section-title">แยกตามช่องทางชำระเงิน</div>
       <div class="summary-grid">
         <div class="summary-box"><div class="label">เงินสด</div><div class="value" id="sumCash">฿0</div><div class="label" id="sumCashCount">0 บิล</div></div>
@@ -360,12 +365,12 @@
       <div id="statValue" style="font-size:26px;font-weight:700;color:#3b2f8f;">฿0</div>
     </div>
 
-    <div class="card shadow" style="margin-top:8px;">
-      <div class="section-title">🧾 บิลขายล่าสุด (แตะบิลเพื่อแก้วิธีจ่ายเงิน)</div>
+    <div class="card shadow" style="margin-top:8px;" data-coll="bills">
+      <div class="section-title">🧾 บิลขายล่าสุด (แตะบิลเพื่อดู แก้ หรือยกเลิก)</div>
       <div id="recentSalesList"></div>
     </div>
 
-    <div class="card shadow" id="drawerCard" style="margin-top:8px;">
+    <div class="card shadow" id="drawerCard" style="margin-top:8px;" data-coll="drawer" data-coll-keep="drawerBalance">
       <div class="section-title">💰 เงินสดในเก๊ะ / เงินทอน</div>
       <div id="drawerBalance" style="font-size:30px;font-weight:700;color:#3b2f8f;">—</div>
       <div id="drawerSub" style="font-size:13px;color:#8B84A3;margin:2px 0 10px;"></div>
@@ -389,7 +394,7 @@
       <div id="drawerLogList" style="margin-top:8px;"></div>
     </div>
 
-    <div class="card" style="margin-top:8px;">
+    <div class="card" style="margin-top:8px;" data-coll="daily">
       <div class="section-title">📅 สรุปรายวัน (แตะแถวเพื่อดูรายละเอียดของวันนั้น)</div>
       <input id="dailyMonthInput" type="month" class="field" />
       <div id="dailyList"></div>
@@ -406,7 +411,7 @@
       <button class="btn-primary" id="saveExpenseBtn">บันทึกรายจ่าย</button>
     </div>
 
-    <div class="card" style="margin-top:8px;">
+    <div class="card" style="margin-top:8px;" data-coll="expenses">
       <div class="section-title">รายจ่ายล่าสุด</div>
       <div id="expenseList"></div>
     </div>
@@ -2606,6 +2611,35 @@
     syncShopSettings();
     document.getElementById("paySettingsForm").classList.add("hidden");
   });
+
+  /* ---------------- หัวข้อในหน้าสรุปพับ/กางได้ (จำสถานะไว้ในเครื่อง) ---------------- */
+  (function setupCollapsibles() {
+    var KEY = "pos-coll", saved = {};
+    try { saved = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) {}
+    document.querySelectorAll("[data-coll]").forEach(function (card) {
+      var id = card.getAttribute("data-coll");
+      var title = card.querySelector(".section-title");
+      if (!title) return;
+      var keep = card.getAttribute("data-coll-keep");
+      var body = document.createElement("div");
+      body.className = "coll-body";
+      var kids = Array.prototype.slice.call(card.children).filter(function (el) { return el !== title && !(keep && el.id === keep); });
+      kids.forEach(function (el) { body.appendChild(el); });
+      card.appendChild(body);
+      title.classList.add("coll-title");
+      var arrow = document.createElement("span");
+      arrow.className = "coll-arrow"; arrow.textContent = "▼";
+      title.appendChild(arrow);
+      card.classList.add("coll-card");
+      var open = id in saved ? !!saved[id] : card.getAttribute("data-coll-default") === "open";
+      card.classList.toggle("open", open);
+      title.addEventListener("click", function () {
+        var o = card.classList.toggle("open");
+        saved[id] = o;
+        try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (e) {}
+      });
+    });
+  })();
 
   // Tab bar
   document.getElementById("tabBtnSell").addEventListener("click", function () { setTab("sell"); });

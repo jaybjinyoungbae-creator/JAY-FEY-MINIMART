@@ -659,6 +659,24 @@
   </div>
 </div>
 
+<!-- ดู/แก้ไข/ยกเลิกบิลขาย -->
+<div class="qr-overlay hidden" id="billOverlay">
+  <div class="qr-card" style="max-width:400px; text-align:left;">
+    <div class="section-title">รายละเอียดบิล</div>
+    <div id="billInfo" style="font-size:13px;color:#6B6585;margin-bottom:6px;"></div>
+    <div id="billItems" style="font-size:15px;margin-bottom:8px;"></div>
+    <div id="billTotal" style="font-size:20px;font-weight:700;color:#3b2f8f;margin-bottom:10px;"></div>
+    <div class="manual-label">จ่ายด้วย</div>
+    <div style="display:flex;gap:8px;margin-bottom:10px;">
+      <button class="btn-outline" id="billCashBtn" style="flex:1;">💵 เงินสด</button>
+      <button class="btn-outline" id="billPpBtn" style="flex:1;">📱 โอน/พร้อมเพย์</button>
+    </div>
+    <button class="btn-outline" id="billVoidBtn" style="width:100%;color:#C1543F;">🗑 ยกเลิกบิลนี้ (คืนของเข้าสต็อก)</button>
+    <div style="font-size:12px;color:#8B84A3;margin:6px 0 10px;">ขายผิดรายการ: ยกเลิกบิลนี้ แล้วกดขายใหม่ที่หน้าขายได้เลย</div>
+    <button class="btn-primary" id="billCloseBtn">ปิด</button>
+  </div>
+</div>
+
 <!-- แก้ไข/ลบรายจ่ายที่บันทึกไปแล้ว -->
 <div class="qr-overlay hidden" id="expEditOverlay">
   <div class="qr-card" style="max-width:400px; text-align:left;">
@@ -1486,16 +1504,65 @@
       var m = row.querySelector(".d-m");
       m.textContent = pp ? "📱 โอน/พร้อมเพย์" : "💵 เงินสด";
       m.style.color = pp ? "#2F6FD0" : "#3F8F6C";
-      row.addEventListener("click", function () {
-        var to = pp ? "เงินสด" : "โอน/พร้อมเพย์";
-        if (!confirm("เปลี่ยนบิล ฿" + formatMoney(x.total) + " (" + formatTime(x.ts) + ") จาก " + (pp ? "โอน/พร้อมเพย์" : "เงินสด") + " เป็น " + to + " ใช่ไหมครับ?\n\nยอดเงินสดในเก๊ะและสรุปเงินสด/โอนจะคำนวณใหม่")) return;
-        x.method = pp ? "cash" : "promptpay";
-        syncRecord("sales", x);
-        saveState(); renderAll(); updateChangeDisplay();
-      });
+      row.addEventListener("click", function () { openBill(x.id); });
       el.appendChild(row);
     });
   }
+
+
+  /* ---------------- ดู/เปลี่ยนวิธีจ่าย/ยกเลิกบิลขาย ---------------- */
+  var billId = null;
+  function openBill(id) {
+    var x = state.sales.find(function (r) { return r.id === id; });
+    if (!x) return;
+    billId = id;
+    document.getElementById("billInfo").textContent = formatTime(x.ts) + (x.note ? " · " + x.note : "");
+    var box = document.getElementById("billItems"); box.innerHTML = "";
+    (x.items || []).forEach(function (i) {
+      var d = document.createElement("div");
+      d.textContent = i.name + " × " + i.qty + "  (฿" + formatMoney(i.price) + ")";
+      box.appendChild(d);
+    });
+    document.getElementById("billTotal").textContent = "รวม ฿" + formatMoney(x.total);
+    var pp = x.method === "promptpay";
+    document.getElementById("billCashBtn").style.cssText = !pp ? "flex:1;background:#6C5CE0;color:#fff;" : "flex:1;";
+    document.getElementById("billPpBtn").style.cssText = pp ? "flex:1;background:#6C5CE0;color:#fff;" : "flex:1;";
+    document.getElementById("billOverlay").classList.remove("hidden");
+  }
+  function closeBill() { document.getElementById("billOverlay").classList.add("hidden"); billId = null; }
+  function setBillMethod(m) {
+    var x = state.sales.find(function (r) { return r.id === billId; });
+    if (!x) { closeBill(); return; }
+    if ((x.method === "promptpay" ? "promptpay" : "cash") !== m) {
+      x.method = m;
+      syncRecord("sales", x);
+      saveState(); renderAll(); updateChangeDisplay();
+    }
+    closeBill();
+  }
+  function voidBill() {
+    var x = state.sales.find(function (r) { return r.id === billId; });
+    if (!x) { closeBill(); return; }
+    if (!confirm("ยกเลิกบิล ฿" + formatMoney(x.total) + " (" + formatTime(x.ts) + ") ใช่ไหมครับ?\n\n• คืนสินค้าเข้าสต็อกตามรายการในบิล\n• ลบบิลออกจากยอดขาย กำไร และเงินสดในเก๊ะ\n• ย้อนกลับไม่ได้")) return;
+    var ts = Date.now();
+    (x.items || []).forEach(function (item) {
+      var product = state.products.find(function (p) { return p.id === item.productId; });
+      if (product) {
+        product.qty = product.qty + item.qty;
+        syncProductQty(product.id, item.qty);
+        addHistory({ id: uid(), kind: "sale-void", productId: product.id, productName: product.name, type: "in", qty: item.qty, note: "ยกเลิกบิลขาย", ts: ts });
+      }
+    });
+    state.sales = state.sales.filter(function (r) { return r.id !== x.id; });
+    db.collection("sales").doc(x.id).delete().catch(function (er) { console.error("ลบบิลล้มเหลว:", er); });
+    closeBill();
+    saveState(); renderAll(); updateChangeDisplay();
+    showAlertBanner("ยกเลิกบิลแล้ว คืนสต็อกเรียบร้อย", "ok");
+  }
+  document.getElementById("billCloseBtn").addEventListener("click", closeBill);
+  document.getElementById("billCashBtn").addEventListener("click", function () { setBillMethod("cash"); });
+  document.getElementById("billPpBtn").addEventListener("click", function () { setBillMethod("promptpay"); });
+  document.getElementById("billVoidBtn").addEventListener("click", voidBill);
 
   function renderDrawer() {
     var balEl = document.getElementById("drawerBalance");
@@ -1771,7 +1838,7 @@
     var total = cart.reduce(function (sum, c) { return sum + c.price * c.qty; }, 0);
     if (total <= 0) return;
     document.getElementById("qrAmount").textContent = "฿" + formatMoney(total);
-    document.getElementById("qrMerchantName").textContent = state.merchantName ? "บัญชี: " + state.merchantName : "";
+    document.getElementById("qrMerchantName").textContent = state.qrMode === "phone" ? (state.merchantName ? "บัญชี: " + state.merchantName : "") : "ร้าน: เจย์เฟย์ มินิมาร์ท (K SHOP)";
     var area = document.getElementById("qrCanvasArea");
     area.innerHTML = "";
     var payload = buildShopQrPayload(total);

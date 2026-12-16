@@ -209,6 +209,7 @@
     <p>ยอดที่ต้องชำระ / Amount due <b id="qrAmount">฿0</b></p>
     <div class="qr-area" id="qrCanvasArea"></div>
     <p id="qrMerchantName" style="margin-top:0;"></p>
+    <div id="qrManualNote" class="hidden" style="background:#FFF4D6;color:#7A5200;border-radius:10px;padding:10px 12px;font-size:14px;line-height:1.5;margin-bottom:8px;text-align:left;"></div>
     <button class="btn-outline" id="saveQrBtn" style="margin-bottom:8px;">⬇ บันทึกรูป QR / Save QR image</button>
     <div style="background:#F4F1FD;border-radius:10px;padding:10px 12px;text-align:left;font-size:13px;line-height:1.55;color:#3b2f8f;">
       <b>สั่งจากมือถือเครื่องนี้? / Ordering on this phone?</b><br>
@@ -639,7 +640,8 @@
 
   function buildShopQrPayload(total) {
     if (shopSettings.qrMode === "phone") return shopSettings.promptpayId ? buildPromptPayPayload(shopSettings.promptpayId, total) : null;
-    return buildKShopPayload(total);
+    if (shopSettings.qrMode === "kshop-amount") return buildKShopPayload(total);
+    return KSHOP_TEMPLATE; // แบบไม่ใส่ยอด: ใช้ QR K SHOP ตัวเดิมของร้าน ลูกค้ากรอกยอดเอง
   }
   function buildPromptPayPayload(phone, amount) {
     var digits = (phone || "").replace(/\D/g, "");
@@ -720,6 +722,10 @@
         document.getElementById("qrMerchantName").textContent = shopSettings.qrMode === "phone" ? (shopSettings.merchantName ? "บัญชี: " + shopSettings.merchantName : "") : "ร้าน: เจย์เฟย์ มินิมาร์ท (K SHOP)";
         new QRCode(area, { text: payload, width: 260, height: 260, correctLevel: QRCode.CorrectLevel.L });
       }
+      var manual = shopSettings.qrMode !== "phone" && shopSettings.qrMode !== "kshop-amount";
+      var note = document.getElementById("qrManualNote");
+      note.classList.toggle("hidden", !manual);
+      if (manual) note.innerHTML = "⚠️ QR นี้ไม่ได้ใส่ยอดให้ <b>กรุณากรอกยอด ฿" + formatMoney(total) + " เองให้ตรงกับออเดอร์</b><br>This QR has no preset amount. <b>Please type ฿" + formatMoney(total) + " yourself.</b>";
       // รีเซ็ตสถานะแนบสลิปทุกครั้งที่เปิดหน้าจ่ายเงินใหม่
       pendingSlipImage = null;
       document.getElementById("slipFileInput").value = "";

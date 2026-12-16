@@ -415,7 +415,8 @@
     <div class="card hidden" id="paySettingsForm" style="margin-top:4px;">
       <div class="manual-label">QR รับเงินที่แสดงให้ลูกค้าสแกน</div>
       <select id="qrModeSelect" class="field">
-        <option value="kshop">QR ร้านจาก K SHOP (แนะนำ — เงินเข้า K SHOP และมีแจ้งเตือนรับเงิน)</option>
+        <option value="kshop">QR ร้านจาก K SHOP แบบไม่ใส่ยอด (แนะนำ — ลูกค้ากรอกยอดเอง สแกนได้ทุกธนาคาร)</option>
+        <option value="kshop-amount">QR K SHOP แบบใส่ยอดให้อัตโนมัติ (บางแอปอาจสแกนไม่ได้)</option>
         <option value="phone">พร้อมเพย์เบอร์โทร (แบบเดิม)</option>
       </select>
       <div class="manual-label">เบอร์พร้อมเพย์ของร้าน (ใช้เมื่อเลือกแบบเบอร์โทรเท่านั้น)</div>
@@ -1831,14 +1832,15 @@
 
   function buildShopQrPayload(total) {
     if (state.qrMode === "phone") return state.promptpayId ? buildPromptPayPayload(state.promptpayId, total) : null;
-    return buildKShopPayload(total);
+    if (state.qrMode === "kshop-amount") return buildKShopPayload(total);
+    return KSHOP_TEMPLATE; // แบบไม่ใส่ยอด: ใช้ QR K SHOP ตัวเดิมของร้าน ลูกค้ากรอกยอดเอง
   }
 
   function openQrPayment() {
     var total = cart.reduce(function (sum, c) { return sum + c.price * c.qty; }, 0);
     if (total <= 0) return;
     document.getElementById("qrAmount").textContent = "฿" + formatMoney(total);
-    document.getElementById("qrMerchantName").textContent = state.qrMode === "phone" ? (state.merchantName ? "บัญชี: " + state.merchantName : "") : "ร้าน: เจย์เฟย์ มินิมาร์ท (K SHOP)";
+    document.getElementById("qrMerchantName").textContent = state.qrMode === "phone" ? (state.merchantName ? "บัญชี: " + state.merchantName : "") : "ร้าน: เจย์เฟย์ มินิมาร์ท (K SHOP)" + (state.qrMode === "kshop-amount" ? "" : " · ให้ลูกค้ากรอกยอดเอง");
     var area = document.getElementById("qrCanvasArea");
     area.innerHTML = "";
     var payload = buildShopQrPayload(total);

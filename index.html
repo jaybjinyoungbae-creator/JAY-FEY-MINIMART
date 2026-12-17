@@ -431,6 +431,8 @@
       <div class="manual-label">📢 ประกาศบนหน้าสั่งของลูกค้า (เช่น เวลาส่ง ค่าส่ง ขั้นต่ำ — เว้นว่างถ้าไม่ต้องการ)</div>
       <textarea id="announceInput" class="field" rows="3" maxlength="300" placeholder="ภาษาไทย เช่น ส่งถึงห้อง 18:00–22:00 ค่าส่งฟรีเมื่อซื้อครบ 100 บาท"></textarea>
       <textarea id="announceEnInput" class="field" rows="3" maxlength="300" placeholder="English (optional) e.g. Delivery 6–10 PM. Free delivery over ฿100."></textarea>
+      <div class="manual-label">💬 ลิงก์แอดไลน์ OA ของร้าน (แสดงปุ่ม "แอดไลน์ สอบถาม" บนหน้าสั่งของ — ใส่ลิงก์ เช่น https://lin.ee/xxxx หรือ LINE ID เช่น @jayfey เว้นว่างถ้าไม่ต้องการ)</div>
+      <input id="lineUrlInput" class="field" placeholder="https://lin.ee/xxxxxxx หรือ @lineid" />
       <button class="btn-primary" id="savePaySettingsBtn">บันทึกการตั้งค่า</button>
       <div class="manual-label" style="margin-top:14px;">💾 สำรองข้อมูล</div>
       <div style="display:flex;flex-wrap:wrap;gap:6px;">
@@ -830,7 +832,7 @@
     if (soon > 0) showAlertBanner("มีสินค้าจะหมดอายุภายใน 7 วัน " + soon + " รายการ");
   }
 
-  var state = { shopName: "ร้านชำของฉัน", products: [], history: [], sales: [], expenses: [], drawer: [], promptpayId: "0930145537", merchantName: "นราวิชญ์ ศรีจันทร์กาศ", hiddenCategories: ["สุรา"], qrMode: "kshop", shopOpen: true, announcement: "", announcementEn: "" };
+  var state = { shopName: "ร้านชำของฉัน", products: [], history: [], sales: [], expenses: [], drawer: [], promptpayId: "0930145537", lineUrl: "", merchantName: "นราวิชญ์ ศรีจันทร์กาศ", hiddenCategories: ["สุรา"], qrMode: "kshop", shopOpen: true, announcement: "", announcementEn: "" };
   var tab = "sell";
   var activeAdjust = null; // { id, type }  (Products tab)
   var cart = []; // { productId, name, unit, price, cost, qty, stockQty }
@@ -868,6 +870,7 @@
         state.promptpayId = data.promptpayId || state.promptpayId;
         state.merchantName = data.merchantName || state.merchantName;
         if (data.qrMode) state.qrMode = data.qrMode;
+        if (data.lineUrl) state.lineUrl = data.lineUrl;
         if (Array.isArray(data.hiddenCategories)) state.hiddenCategories = data.hiddenCategories;
       }
     } catch (e) {}
@@ -2607,6 +2610,7 @@
     state.qrMode = document.getElementById("qrModeSelect").value;
     state.announcement = document.getElementById("announceInput").value.trim();
     state.announcementEn = document.getElementById("announceEnInput").value.trim();
+    state.lineUrl = document.getElementById("lineUrlInput").value.trim();
     saveState();
     syncShopSettings();
     document.getElementById("paySettingsForm").classList.add("hidden");
@@ -2806,7 +2810,8 @@
       hiddenCategories: state.hiddenCategories || [],
       shopOpen: state.shopOpen !== false,
       announcement: state.announcement || "",
-      announcementEn: state.announcementEn || ""
+      announcementEn: state.announcementEn || "",
+      lineUrl: state.lineUrl || ""
     }).catch(function (err) {
       console.error("sync ตั้งค่าร้านล้มเหลว:", err);
     });
@@ -3188,10 +3193,12 @@
       if (d.shopOpen !== undefined) state.shopOpen = d.shopOpen !== false;
       if (d.announcement !== undefined) state.announcement = d.announcement;
       if (d.announcementEn !== undefined) state.announcementEn = d.announcementEn;
+      if (d.lineUrl !== undefined) state.lineUrl = d.lineUrl;
       renderShopOpenToggle();
       var an = document.getElementById("announceInput"), ae = document.getElementById("announceEnInput");
       if (an && document.activeElement !== an) an.value = state.announcement || "";
       if (ae && document.activeElement !== ae) ae.value = state.announcementEn || "";
+      var lu = document.getElementById("lineUrlInput"); if (lu && document.activeElement !== lu) lu.value = state.lineUrl || "";
       renderHiddenCatChips();
       var nameInput = document.getElementById("shopNameInput");
       if (nameInput && document.activeElement !== nameInput) nameInput.value = state.shopName;

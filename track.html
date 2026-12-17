@@ -30,6 +30,7 @@
   .empty-msg { text-align: center; font-size: 14px; color: #8B84A3; padding: 40px 20px; }
   .cancelled-msg { text-align: center; color: #C1543F; font-size: 14px; padding: 10px 0; }
   .notif-hint { font-size: 12px; color: #8B84A3; text-align: center; margin-top: 6px; }
+  .hidden { display: none !important; }
   .btn-outline { border: 1px solid #E6E1F2; background: #fff; border-radius: 10px; padding: 10px; font-size: 13px; width: 100%; margin-top: 8px; }
 </style>
 </head>
@@ -57,6 +58,7 @@
 
     <button class="btn-outline" id="enableNotifBtn">🔔 เปิดแจ้งเตือนหน้านี้ไว้</button>
     <div class="notif-hint">เปิดหน้านี้ทิ้งไว้ จะมีแจ้งเตือนขึ้นทันทีที่ร้านอัปเดตสถานะ</div>
+    <a id="lineBtn" class="hidden" href="#" target="_blank" rel="noopener" style="display:block;margin-top:14px;background:#06C755;color:#fff;border-radius:10px;padding:12px;font-size:14px;font-weight:600;text-decoration:none;text-align:center;">💬 แอดไลน์ สอบถามร้าน / Ask us on LINE</a>
     <a href="order.html" class="btn-outline" style="display:block;text-align:center;text-decoration:none;color:#241F33;margin-top:14px;">← สั่งของเพิ่ม / Order more</a>
   </div>
 </div>
@@ -74,6 +76,19 @@
   };
   firebase.initializeApp(firebaseConfig);
   var db = firebase.firestore();
+
+  function lineLink(v) {
+    v = (v || "").trim();
+    if (!v) return "";
+    if (/^https?:\/\//i.test(v)) return v;
+    if (/^line\.me|^lin\.ee/i.test(v)) return "https://" + v;
+    return "https://line.me/R/ti/p/%40" + encodeURIComponent(v.replace(/^@/, ""));
+  }
+  db.collection("settings").doc("shop").get().then(function (d) {
+    var u = d.exists ? lineLink(d.data().lineUrl) : "";
+    var a = document.getElementById("lineBtn");
+    if (u && a) { a.href = u; a.classList.remove("hidden"); }
+  }).catch(function () {});
 
   var params = new URLSearchParams(window.location.search);
   var orderId = params.get("id");

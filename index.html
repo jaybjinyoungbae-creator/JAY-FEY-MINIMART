@@ -170,6 +170,7 @@
     animation: alertSlideDown 0.25s ease-out;
   }
   .alert-banner.ok { background: #3F8F6C; }
+  .alert-banner.tap { pointer-events: auto; cursor: pointer; }
 
   /* หน้าขาย: ปุ่มตะกร้าลอย + ป๊อปอัพ + แถบคิดเงิน + หน้าต่างตะกร้า */
   .cart-fab {
@@ -664,6 +665,19 @@
     <div class="qr-name" id="qrMerchantName"></div>
     <button class="btn-primary" id="confirmPaidBtn" style="margin-top:14px; background:#4F7FE0;">✓ ลูกค้าจ่ายแล้ว บันทึกการขาย</button>
     <button class="btn-outline" id="cancelQrBtn" style="width:100%; margin-top:8px;">ยกเลิก</button>
+  </div>
+</div>
+
+<!-- รายการสินค้าหมด/ใกล้หมด -->
+<div class="qr-overlay hidden" id="lowOverlay">
+  <div class="qr-card" style="max-width:420px; text-align:left;">
+    <div class="section-title" id="lowTitle">⚠️ สินค้าหมด / ใกล้หมด</div>
+    <div id="lowList" style="max-height:55vh;overflow-y:auto;-webkit-overflow-scrolling:touch;margin-bottom:10px;"></div>
+    <div style="display:flex;gap:8px;">
+      <button class="btn-outline" id="lowCopyBtn" style="flex:1;">📋 คัดลอกรายการสั่งของ</button>
+      <button class="btn-primary" id="lowCloseBtn" style="flex:1;">ปิด</button>
+    </div>
+    <div id="lowMsg" style="font-size:12px;color:#3F8F6C;min-height:16px;margin-top:6px;"></div>
   </div>
 </div>
 
@@ -2211,18 +2225,61 @@
     if (pending.length > 0) playSound("order");
   }, 60000);
 
-  function showAlertBanner(text, kind) {
+  function showAlertBanner(text, kind, onTap) {
     var area = document.getElementById("alertBannerArea");
     var banner = document.createElement("div");
-    banner.className = "alert-banner" + (kind === "ok" ? " ok" : "");
-    banner.textContent = (kind === "ok" ? "✓ " : "⚠️ ") + text;
+    banner.className = "alert-banner" + (kind === "ok" ? " ok" : "") + (onTap ? " tap" : "");
+    banner.textContent = (kind === "ok" ? "✓ " : "⚠️ ") + text + (onTap ? "  · แตะเพื่อดูรายการ" : "");
+    if (onTap) banner.addEventListener("click", function () { if (banner.parentNode) banner.parentNode.removeChild(banner); onTap(); });
     area.appendChild(banner);
     setTimeout(function () {
       banner.style.transition = "opacity 0.3s";
       banner.style.opacity = "0";
       setTimeout(function () { if (banner.parentNode) banner.parentNode.removeChild(banner); }, 300);
-    }, 4000);
+    }, onTap ? 9000 : 4000);
   }
+
+  /* ---------------- รายการสินค้าหมด / ใกล้หมด ---------------- */
+  function lowStockItems() {
+    return state.products.filter(function (p) { return p.qty <= p.low; })
+      .sort(function (a, b) { return (a.qty <= 0 ? 0 : 1) - (b.qty <= 0 ? 0 : 1) || a.qty - b.qty || String(a.name).localeCompare(String(b.name), "th"); });
+  }
+  function openLowList() {
+    var items = lowStockItems(), list = document.getElementById("lowList");
+    list.innerHTML = "";
+    document.getElementById("lowMsg").textContent = "";
+    document.getElementById("lowTitle").textContent = "⚠️ สินค้าหมด / ใกล้หมด (" + items.length + " รายการ)";
+    if (items.length === 0) { list.innerHTML = '<div class="empty-msg">ตอนนี้ไม่มีสินค้าใกล้หมด 👍</div>'; }
+    items.forEach(function (p) {
+      var out = p.qty <= 0;
+      var row = document.createElement("div");
+      row.className = "history-row";
+      row.style.cursor = "pointer";
+      row.innerHTML = '<div style="min-width:0;"><div class="history-name"></div><div class="history-meta"></div></div><div style="text-align:right;flex-shrink:0;margin-left:8px;font-weight:700;"></div>';
+      row.querySelector(".history-name").textContent = p.name;
+      row.querySelector(".history-meta").textContent = (p.category ? p.category + " · " : "") + "เตือนที่ " + p.low + " · แตะเพื่อแก้ไข/เติมสต็อก";
+      var q = row.lastChild;
+      q.textContent = out ? "หมด" : "เหลือ " + p.qty + " " + (p.unit || "");
+      q.style.color = out ? "#C1543F" : "#C98A1B";
+      row.addEventListener("click", function () { closeLowList(); openEditDialog(p.id); });
+      list.appendChild(row);
+    });
+    document.getElementById("lowOverlay").classList.remove("hidden");
+  }
+  function closeLowList() { document.getElementById("lowOverlay").classList.add("hidden"); }
+  document.getElementById("lowCloseBtn").addEventListener("click", closeLowList);
+  document.getElementById("lowCopyBtn").addEventListener("click", function () {
+    var items = lowStockItems();
+    var text = "รายการที่ต้องสั่งเพิ่ม\n" + items.map(function (p) { return "- " + p.name + (p.qty <= 0 ? " (หมด)" : " (เหลือ " + p.qty + " " + (p.unit || "") + ")"); }).join("\n");
+    var done = function () { document.getElementById("lowMsg").textContent = "คัดลอกแล้ว ไปวางใน LINE ได้เลย"; };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, function () { prompt("คัดลอกข้อความนี้", text); });
+    else prompt("คัดลอกข้อความนี้", text);
+  });
+  (function () {
+    var box = document.getElementById("statLow").parentNode;
+    box.style.cursor = "pointer";
+    box.addEventListener("click", openLowList);
+  })();
 
   function alertLowStock(product) {
     playAlertBeep();
@@ -2230,7 +2287,7 @@
     var msg = product.qty <= 0
       ? product.name + " หมดสต็อกแล้ว"
       : product.name + " เหลือน้อย (" + product.qty + " " + product.unit + ")";
-    showAlertBanner(msg);
+    showAlertBanner(msg, undefined, openLowList);
   }
 
   function checkLowStockAlert(productId) {

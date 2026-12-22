@@ -468,6 +468,7 @@
       <div id="popupMsg" style="font-size:12px;color:#6B6585;line-height:1.5;margin-bottom:6px;"></div>
       <div class="manual-label" style="margin-top:6px;">รูปแบบเสียงออเดอร์ใหม่</div>
       <select id="soundStyleSel" class="field">
+        <option value="voice">🗣 พูดว่า "ออเดอร์มาแล้ว ห้อง… ยอด… บาท" (เสียงพูดไทย)</option>
         <option value="ring">กริ่งรัว (ดังสะดุดหู แนะนำ)</option>
         <option value="siren">ไซเรนขึ้น-ลง (ดังมาก)</option>
         <option value="bell">ดิงดอง (เสียงเดิม)</option>
@@ -2238,14 +2239,58 @@
     osc.start(t0); osc.stop(t0 + dur + 0.05);
   }
   // kind: "order" = ออเดอร์ใหม่ (ติงต่อง 3 รอบ ดังชัด) · "low" = สต็อกใกล้หมด/เตือน · "info" = ข้อเสนอแนะใหม่ (เบาๆ)
-  function soundStyle() { try { return localStorage.getItem("pos-sound-style") || "ring"; } catch (e) { return "ring"; } }
-  function playSound(kind, force) {
+  function soundStyle() { try { return localStorage.getItem("pos-sound-style") || "voice"; } catch (e) { return "voice"; } }
+  // เสียงพูดภาษาไทยจากตัวอ่านออกเสียงของเครื่อง (ไม่มีเสียงไทยในเครื่อง → คืน false แล้วใช้กริ่งแทน)
+  function thaiVoice() {
+    try { return (window.speechSynthesis.getVoices() || []).filter(function (v) { return /^th/i.test(v.lang); })[0] || null; } catch (e) { return null; }
+  }
+  if (window.speechSynthesis) { try { window.speechSynthesis.getVoices(); window.speechSynthesis.onvoiceschanged = function () {}; } catch (e) {} }
+  function speakThai(text) {
+    try {
+      var v = thaiVoice();
+      if (!window.speechSynthesis || !v) return false;
+      var u = new SpeechSynthesisUtterance(text);
+      u.lang = "th-TH"; u.voice = v; u.rate = 0.95; u.volume = 1;
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.speak(u);
+      return true;
+    } catch (e) { return false; }
+  }
+  function playSoundFallbackRing() {
+    try {
+      var c = getAudioCtx(); if (!c) return;
+      for (var b = 0; b < 3; b++) {
+        var o = c.createOscillator(), g = c.createGain(), s0 = c.currentTime + b * 0.85;
+        o.type = "square";
+        for (var j = 0; j < 12; j++) o.frequency.setValueAtTime(j % 2 === 0 ? 1568 : 2093, s0 + j * 0.045);
+        g.gain.setValueAtTime(0.0001, s0); g.gain.exponentialRampToValueAtTime(0.6, s0 + 0.02);
+        g.gain.setValueAtTime(0.6, s0 + 0.5); g.gain.exponentialRampToValueAtTime(0.0001, s0 + 0.56);
+        o.connect(g); g.connect(c.destination); o.start(s0); o.stop(s0 + 0.6);
+      }
+    } catch (e) {}
+  }
+  function playSound(kind, force, info) {
     if (!force && !soundOn()) return;
     try {
       var ctx = getAudioCtx(); if (!ctx) return;
       if (kind === "order") {
         var style = soundStyle();
-        if (style === "bell") {
+        if (style === "voice") {
+          // กริ่งสั้น 1 ชุด แล้วพูด
+          var vb = ctx.createOscillator(), vg = ctx.createGain(), v0 = ctx.currentTime;
+          vb.type = "square";
+          for (var q = 0; q < 8; q++) vb.frequency.setValueAtTime(q % 2 === 0 ? 1568 : 2093, v0 + q * 0.045);
+          vg.gain.setValueAtTime(0.0001, v0); vg.gain.exponentialRampToValueAtTime(0.5, v0 + 0.02);
+          vg.gain.setValueAtTime(0.5, v0 + 0.3); vg.gain.exponentialRampToValueAtTime(0.0001, v0 + 0.36);
+          vb.connect(vg); vg.connect(ctx.destination); vb.start(v0); vb.stop(v0 + 0.4);
+          var msg;
+          if (info && info.pending) msg = "มีออเดอร์ที่ยังไม่ได้รับ " + info.pending + " รายการ";
+          else if (info && info.room) msg = "ออเดอร์มาแล้ว ห้อง " + String(info.room).replace(/[-_]/g, " ") + (info.total ? " ยอด " + Math.round(info.total) + " บาท" : "");
+          else msg = "ออเดอร์มาแล้ว";
+          var spoke = false;
+          setTimeout(function () { spoke = speakThai(msg); }, 450);
+          setTimeout(function () { if (!spoke) playSoundFallbackRing(); }, 700);
+        } else if (style === "bell") {
           for (var i = 0; i < 3; i++) {
             tone(ctx, 988, i * 0.9, 0.35, 0.5, "triangle");
             tone(ctx, 784, i * 0.9 + 0.32, 0.5, 0.5, "triangle");
@@ -2287,7 +2332,7 @@
   setInterval(function () {
     if (!soundOn() || !repeatOn()) return;
     var pending = (typeof onlineOrders !== "undefined" ? onlineOrders : []).filter(function (o) { return o.status === "new"; });
-    if (pending.length > 0) playSound("order");
+    if (pending.length > 0) playSound("order", false, { pending: pending.length });
   }, 60000);
 
   function showAlertBanner(text, kind, onTap) {
@@ -2706,8 +2751,8 @@
     rp.addEventListener("change", function () { try { localStorage.setItem("pos-sound-repeat", rp.checked ? "on" : "off"); } catch (e) {} });
     var ss = document.getElementById("soundStyleSel");
     ss.value = soundStyle();
-    ss.addEventListener("change", function () { try { localStorage.setItem("pos-sound-style", ss.value); } catch (e) {} playSound("order", true); });
-    document.getElementById("soundTestBtn").addEventListener("click", function () { playSound("order", true); });
+    ss.addEventListener("change", function () { try { localStorage.setItem("pos-sound-style", ss.value); } catch (e) {} playSound("order", true, { room: "E-108", total: 69 }); });
+    document.getElementById("soundTestBtn").addEventListener("click", function () { playSound("order", true, { room: "E-108", total: 69 }); });
   })();
   Array.prototype.forEach.call(document.querySelectorAll("[data-dmode]"), function (b) {
     b.addEventListener("click", function () { openDrawerForm(b.getAttribute("data-dmode")); });
@@ -3030,7 +3075,7 @@
       renderOrdersTab();
       if (ordersFirstLoadDone) {
         newlyArrived.forEach(function (order) {
-          playSound("order");
+          playSound("order", false, { room: order.room, total: order.total });
           showOrderPopup(order);
           if (navigator.vibrate) navigator.vibrate([250, 100, 250, 100, 250]);
           showAlertBanner("🛵 ออเดอร์ใหม่จากห้อง " + (order.room || "-") + " ยอด ฿" + formatMoney(order.total));

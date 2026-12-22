@@ -839,6 +839,10 @@
       renderCartBar();
       document.getElementById("trackLink").href = "track.html?id=" + orderId;
       try { localStorage.setItem("lastOrderId", orderId); } catch (e) {}
+      try {
+        var nu = shopSettings.notifyUrl;
+        if (nu && /^https:\/\/script\.google\.com\//.test(nu)) fetch(nu + (nu.indexOf("?") < 0 ? "?" : "&") + "id=" + encodeURIComponent(orderId), { mode: "no-cors", keepalive: true }).catch(function () {});
+      } catch (e) {}
       showLastOrderLink();
       document.getElementById("doneOverlay").classList.remove("hidden");
     }).catch(function (err) {

@@ -170,6 +170,7 @@
     animation: alertSlideDown 0.25s ease-out;
   }
   .alert-banner.ok { background: #3F8F6C; }
+  @keyframes pulseBar { 0%,100% { background:#D6402B; } 50% { background:#F0654F; } }
   .alert-banner.tap { pointer-events: auto; cursor: pointer; }
 
   /* หน้าขาย: ปุ่มตะกร้าลอย + ป๊อปอัพ + แถบคิดเงิน + หน้าต่างตะกร้า */
@@ -236,6 +237,8 @@
 <body>
 
 <div class="alert-banner-area" id="alertBannerArea"></div>
+<div id="newOrderBar" class="hidden" style="position:fixed;left:0;right:0;top:0;z-index:119;background:#D6402B;color:#fff;font-weight:700;font-size:16px;padding:calc(env(safe-area-inset-top) + 12px) 14px 12px;text-align:center;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.25);animation:pulseBar 1.2s infinite;"></div>
+<div id="soundUnlockBar" class="hidden" style="position:fixed;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 78px);z-index:118;background:#FFF4D6;color:#7A5200;border:1px solid #E8C873;border-radius:12px;padding:10px 12px;font-size:14px;text-align:center;box-shadow:0 4px 14px rgba(0,0,0,.18);">🔈 แตะตรงนี้ 1 ครั้งเพื่อเปิดเสียงแจ้งเตือน (iPhone ต้องแตะทุกครั้งที่เปิดแอปใหม่ และอย่าลืมเปิดเสียงเครื่อง ไม่ใช่โหมดเงียบ)</div>
 
 <div id="loginOverlay" class="login-overlay">
   <form class="login-box" id="loginForm">
@@ -434,6 +437,10 @@
       <textarea id="announceEnInput" class="field" rows="3" maxlength="300" placeholder="English (optional) e.g. Delivery 6–10 PM. Free delivery over ฿100."></textarea>
       <div class="manual-label">💬 ลิงก์แอดไลน์ OA ของร้าน (แสดงปุ่ม "แอดไลน์ สอบถาม" บนหน้าสั่งของ — ใส่ลิงก์ เช่น https://lin.ee/xxxx หรือ LINE ID เช่น @jayfey เว้นว่างถ้าไม่ต้องการ)</div>
       <input id="lineUrlInput" class="field" placeholder="https://lin.ee/xxxxxxx หรือ @lineid" />
+      <div class="manual-label">📧 ลิงก์ส่งอีเมลแจ้งเมื่อมีออเดอร์ใหม่ (จาก Google Apps Script — เว้นว่างถ้าไม่ใช้)</div>
+      <input id="notifyUrlInput" class="field" placeholder="https://script.google.com/macros/s/.../exec" />
+      <button class="btn-outline" id="notifyTestBtn" type="button" style="width:auto;padding:8px 14px;font-size:13px;margin:4px 0;">✉ ทดสอบส่งอีเมล</button>
+      <div id="notifyTestMsg" style="font-size:12px;color:#3F8F6C;min-height:16px;"></div>
       <button class="btn-primary" id="savePaySettingsBtn">บันทึกการตั้งค่า</button>
       <div class="manual-label" style="margin-top:14px;">💾 สำรองข้อมูล</div>
       <div style="display:flex;flex-wrap:wrap;gap:6px;">
@@ -452,6 +459,9 @@
       </label>
       <label style="display:flex;align-items:center;gap:8px;margin:4px 0;font-size:14px;">
         <input type="checkbox" id="soundRepeatChk" style="width:20px;height:20px;" /> <span>ร้องซ้ำทุก 1 นาที ถ้ายังมีออเดอร์ใหม่ที่ไม่ได้กดรับ</span>
+      </label>
+      <label style="display:flex;align-items:center;gap:8px;margin:4px 0;font-size:14px;">
+        <input type="checkbox" id="wakeChk" style="width:20px;height:20px;" /> <span>ไม่ให้หน้าจอดับตอนเปิดแอปอยู่ (กินแบตเพิ่ม ควรเสียบสายชาร์จ)</span>
       </label>
       <button class="btn-outline" id="soundTestBtn" type="button" style="margin:6px 0 4px;width:auto;padding:8px 14px;font-size:13px;">▶ ทดสอบเสียงออเดอร์ใหม่</button>
       <div style="font-size:12px;color:#8B84A3;">เสียงดังได้เฉพาะตอนเปิดแอปค้างไว้บนหน้าจอ (แท็บอื่นก็ได้) ถ้าปิดแอปหรือล็อกจอ จะไม่มีเสียง ควรเปิดแอปทิ้งไว้ที่เคาน์เตอร์และเปิดเสียงเครื่องให้ดัง</div>
@@ -846,7 +856,7 @@
     if (soon > 0) showAlertBanner("มีสินค้าจะหมดอายุภายใน 7 วัน " + soon + " รายการ");
   }
 
-  var state = { shopName: "ร้านชำของฉัน", products: [], history: [], sales: [], expenses: [], drawer: [], promptpayId: "0930145537", lineUrl: "", merchantName: "นราวิชญ์ ศรีจันทร์กาศ", hiddenCategories: ["สุรา"], qrMode: "kshop", shopOpen: true, announcement: "", announcementEn: "" };
+  var state = { shopName: "ร้านชำของฉัน", products: [], history: [], sales: [], expenses: [], drawer: [], promptpayId: "0930145537", lineUrl: "", notifyUrl: "", merchantName: "นราวิชญ์ ศรีจันทร์กาศ", hiddenCategories: ["สุรา"], qrMode: "kshop", shopOpen: true, announcement: "", announcementEn: "" };
   var tab = "sell";
   var activeAdjust = null; // { id, type }  (Products tab)
   var cart = []; // { productId, name, unit, price, cost, qty, stockQty }
@@ -885,6 +895,7 @@
         state.merchantName = data.merchantName || state.merchantName;
         if (data.qrMode) state.qrMode = data.qrMode;
         if (data.lineUrl) state.lineUrl = data.lineUrl;
+        if (data.notifyUrl) state.notifyUrl = data.notifyUrl;
         if (Array.isArray(data.hiddenCategories)) state.hiddenCategories = data.hiddenCategories;
       }
     } catch (e) {}
@@ -2179,7 +2190,25 @@
     if (audioCtx.state === "suspended") { try { audioCtx.resume(); } catch (e) {} }
     return audioCtx;
   }
+  // iPhone: สวิตช์ข้างเครื่อง (โหมดเงียบ) ปิดเสียงเว็บ → เล่นเสียงเงียบวนไว้ + ตั้ง audioSession เป็น playback เพื่อให้เสียงแจ้งเตือนดังแม้เปิดโหมดเงียบ
+  var SILENT_WAV = "data:audio/wav;base64,UklGRmQfAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YUAfAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==";
+  var silentAudioEl = null;
+  function startSilentAudio() {
+    try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) {}
+    try {
+      if (!soundOn()) return;
+      if (!silentAudioEl) { silentAudioEl = new Audio(SILENT_WAV); silentAudioEl.loop = true; silentAudioEl.setAttribute("playsinline", ""); }
+      var pr = silentAudioEl.play(); if (pr && pr.catch) pr.catch(function () {});
+    } catch (e) {}
+  }
+  function audioRunning() { return !!audioCtx && audioCtx.state === "running"; }
+  function refreshUnlockBar() {
+    var bar = document.getElementById("soundUnlockBar");
+    if (bar) bar.classList.toggle("hidden", !soundOn() || audioRunning());
+  }
   function unlockAudio() {
+    startSilentAudio();
+    setTimeout(refreshUnlockBar, 150);
     try {
       var ctx = getAudioCtx(); if (!ctx) return;
       var buf = ctx.createBuffer(1, 1, 22050), src = ctx.createBufferSource();
@@ -2189,6 +2218,8 @@
   ["pointerdown", "touchend", "keydown"].forEach(function (ev) {
     document.addEventListener(ev, unlockAudio, { passive: true });
   });
+  setTimeout(refreshUnlockBar, 800);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) { requestWake(); setTimeout(refreshUnlockBar, 300); } });
   function tone(ctx, freq, start, dur, vol, type) {
     var osc = ctx.createOscillator(), gain = ctx.createGain();
     osc.type = type || "sine"; osc.frequency.value = freq;
@@ -2668,6 +2699,7 @@
     state.announcement = document.getElementById("announceInput").value.trim();
     state.announcementEn = document.getElementById("announceEnInput").value.trim();
     state.lineUrl = document.getElementById("lineUrlInput").value.trim();
+    state.notifyUrl = document.getElementById("notifyUrlInput").value.trim();
     saveState();
     syncShopSettings();
     document.getElementById("paySettingsForm").classList.add("hidden");
@@ -2868,7 +2900,8 @@
       shopOpen: state.shopOpen !== false,
       announcement: state.announcement || "",
       announcementEn: state.announcementEn || "",
-      lineUrl: state.lineUrl || ""
+      lineUrl: state.lineUrl || "",
+      notifyUrl: state.notifyUrl || ""
     }).catch(function (err) {
       console.error("sync ตั้งค่าร้านล้มเหลว:", err);
     });
@@ -2878,6 +2911,42 @@
 
   var onlineOrders = [];
   var ordersFirstLoadDone = false;
+
+  /* ---------------- ไม่ให้จอดับ + แถบแดงออเดอร์ใหม่ + ชื่อแท็บกระพริบ ---------------- */
+  var wakeLock = null;
+  function wakeOn() { try { return localStorage.getItem("pos-wake") === "on"; } catch (e) { return false; } }
+  function requestWake() {
+    try {
+      if (!wakeOn() || !navigator.wakeLock || document.hidden) return;
+      navigator.wakeLock.request("screen").then(function (l) { wakeLock = l; }, function () {});
+    } catch (e) {}
+  }
+  var baseTitle = document.title, titleTimer = null, titleFlip = false;
+  function updateNewOrderBar(n) {
+    var bar = document.getElementById("newOrderBar");
+    if (!bar) return;
+    bar.classList.toggle("hidden", n === 0);
+    if (n > 0) bar.textContent = "🔔 มีออเดอร์ใหม่ " + n + " รายการ รอรับ — แตะเพื่อดู";
+    if (n > 0 && !titleTimer) {
+      titleTimer = setInterval(function () { titleFlip = !titleFlip; document.title = titleFlip ? "🔔 ออเดอร์ใหม่!" : baseTitle; }, 1000);
+    } else if (n === 0 && titleTimer) { clearInterval(titleTimer); titleTimer = null; document.title = baseTitle; }
+  }
+  document.getElementById("newOrderBar").addEventListener("click", function () { setTab("orders"); });
+  (function () {
+    var w = document.getElementById("wakeChk");
+    w.checked = wakeOn();
+    w.addEventListener("change", function () {
+      try { localStorage.setItem("pos-wake", w.checked ? "on" : "off"); } catch (e) {}
+      if (w.checked) requestWake(); else if (wakeLock) { try { wakeLock.release(); } catch (e) {} wakeLock = null; }
+    });
+    requestWake();
+    document.getElementById("notifyTestBtn").addEventListener("click", function () {
+      var u = document.getElementById("notifyUrlInput").value.trim(), m = document.getElementById("notifyTestMsg");
+      if (!/^https:\/\/script\.google\.com\//.test(u)) { m.style.color = "#C1543F"; m.textContent = "ใส่ลิงก์ที่ขึ้นต้นด้วย https://script.google.com/ ก่อน"; return; }
+      try { fetch(u + (u.indexOf("?") < 0 ? "?" : "&") + "test=1", { mode: "no-cors" }); } catch (e) {}
+      m.style.color = "#3F8F6C"; m.textContent = "ส่งคำสั่งแล้ว รอ 1 นาที แล้วดูอีเมล (ดูในสแปมด้วย) ถ้าไม่มา แปลว่าตั้ง Apps Script ยังไม่ถูก";
+    });
+  })();
 
   function initOrdersSync() {
     db.collection("orders").orderBy("createdAt", "desc").onSnapshot(function (snapshot) {
@@ -2957,6 +3026,7 @@
 
   function renderOrdersTab() {
     var newCount = onlineOrders.filter(function (o) { return o.status === "new"; }).length;
+    updateNewOrderBar(newCount);
     var badge = document.getElementById("orderBadge");
     if (newCount > 0) { badge.textContent = newCount; badge.classList.remove("hidden"); }
     else { badge.classList.add("hidden"); }
@@ -3251,11 +3321,13 @@
       if (d.announcement !== undefined) state.announcement = d.announcement;
       if (d.announcementEn !== undefined) state.announcementEn = d.announcementEn;
       if (d.lineUrl !== undefined) state.lineUrl = d.lineUrl;
+      if (d.notifyUrl !== undefined) state.notifyUrl = d.notifyUrl;
       renderShopOpenToggle();
       var an = document.getElementById("announceInput"), ae = document.getElementById("announceEnInput");
       if (an && document.activeElement !== an) an.value = state.announcement || "";
       if (ae && document.activeElement !== ae) ae.value = state.announcementEn || "";
       var lu = document.getElementById("lineUrlInput"); if (lu && document.activeElement !== lu) lu.value = state.lineUrl || "";
+      var nu = document.getElementById("notifyUrlInput"); if (nu && document.activeElement !== nu) nu.value = state.notifyUrl || "";
       renderHiddenCatChips();
       var nameInput = document.getElementById("shopNameInput");
       if (nameInput && document.activeElement !== nameInput) nameInput.value = state.shopName;

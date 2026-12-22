@@ -798,7 +798,7 @@
       setFbStatus("❌ เชื่อมต่อ Firebase ไม่สำเร็จ: " + err.message, "#5A2E2E", "#E08F8F");
     });
   }
-  testFirebaseConnection();
+  // (ทดสอบการเชื่อมต่อจะรันหลังล็อกอินสำเร็จ เพราะกฎความปลอดภัยให้เขียนได้เฉพาะคนที่ล็อกอินแล้ว)
 </script>
 
 <script>
@@ -3891,6 +3891,7 @@
   firebase.auth().onAuthStateChanged(function (user) {
     if (user) {
       loginOverlay.classList.add("hidden");
+      testFirebaseConnection();
       if (!syncStarted) {
         syncStarted = true;
         initProductsSync();

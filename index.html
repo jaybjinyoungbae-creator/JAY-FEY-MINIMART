@@ -789,10 +789,8 @@
     el.style.color = color;
   }
   function testFirebaseConnection() {
-    db.collection("_connection_test").doc("ping").set({
-      ts: Date.now(),
-      from: "pos-web"
-    }).then(function () {
+    // อ่านค่าตั้งค่าร้าน (เปิดอ่านได้สาธารณะ) แทนการเขียนไฟล์ทดสอบ จะไม่ติดเรื่องสิทธิ์
+    db.collection("settings").doc("shop").get().then(function () {
       setFbStatus("✅ เชื่อมต่อ Firebase สำเร็จ", "#2E5A3E", "#8FE0A8");
     }).catch(function (err) {
       setFbStatus("❌ เชื่อมต่อ Firebase ไม่สำเร็จ: " + err.message, "#5A2E2E", "#E08F8F");

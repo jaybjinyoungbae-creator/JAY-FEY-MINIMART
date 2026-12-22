@@ -463,6 +463,9 @@
       <label style="display:flex;align-items:center;gap:8px;margin:4px 0;font-size:14px;">
         <input type="checkbox" id="wakeChk" style="width:20px;height:20px;" /> <span>ไม่ให้หน้าจอดับตอนเปิดแอปอยู่ (กินแบตเพิ่ม ควรเสียบสายชาร์จ)</span>
       </label>
+      <div class="manual-label" style="margin-top:10px;">📲 ป๊อปอัพแจ้งเตือน (เด้งบนจอล็อกเหมือนแอปอื่น)</div>
+      <button class="btn-outline" id="popupEnableBtn" type="button" style="width:auto;padding:8px 14px;font-size:13px;margin:4px 0;">🔔 เปิดป๊อปอัพแจ้งเตือนในเครื่องนี้</button>
+      <div id="popupMsg" style="font-size:12px;color:#6B6585;line-height:1.5;margin-bottom:6px;"></div>
       <button class="btn-outline" id="soundTestBtn" type="button" style="margin:6px 0 4px;width:auto;padding:8px 14px;font-size:13px;">▶ ทดสอบเสียงออเดอร์ใหม่</button>
       <div style="font-size:12px;color:#8B84A3;">เสียงดังได้เฉพาะตอนเปิดแอปค้างไว้บนหน้าจอ (แท็บอื่นก็ได้) ถ้าปิดแอปหรือล็อกจอ จะไม่มีเสียง ควรเปิดแอปทิ้งไว้ที่เคาน์เตอร์และเปิดเสียงเครื่องให้ดัง</div>
 
@@ -2913,6 +2916,28 @@
   var ordersFirstLoadDone = false;
 
   /* ---------------- ไม่ให้จอดับ + แถบแดงออเดอร์ใหม่ + ชื่อแท็บกระพริบ ---------------- */
+  var swReg = null;
+  function popupSupported() { return "Notification" in window && "serviceWorker" in navigator; }
+  function showOrderPopup(order) {
+    try {
+      if (!popupSupported() || Notification.permission !== "granted") return;
+      var title = "🛒 ออเดอร์ใหม่ ห้อง " + (order.room || "-");
+      var body = "ยอด ฿" + formatMoney(order.total) + " · " + ((order.items || []).map(function (i) { return i.name + " x" + i.qty; }).join(", ") || "");
+      var opts = { body: body, tag: "order-" + (order.id || Date.now()), renotify: true, requireInteraction: true, icon: "icon-192.png", badge: "icon-192.png" };
+      var reg = swReg ? Promise.resolve(swReg) : navigator.serviceWorker.ready;
+      reg.then(function (r) { r.showNotification(title, opts); });
+    } catch (e) {}
+  }
+  function refreshPopupMsg() {
+    var m = document.getElementById("popupMsg"), b = document.getElementById("popupEnableBtn");
+    if (!m) return;
+    var standalone = window.navigator.standalone === true || (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches);
+    if (!popupSupported()) { m.textContent = "เครื่อง/เบราว์เซอร์นี้ยังไม่รองรับ — บน iPhone ต้อง iOS 16.4 ขึ้นไป และเปิดจากไอคอนที่หน้าจอหลัก"; b.disabled = true; return; }
+    if (Notification.permission === "granted") { m.textContent = "✅ เปิดอยู่ — ออเดอร์ใหม่จะเด้งป๊อปอัพ (ตอนที่แอปยังทำงานอยู่เบื้องหลัง)"; b.textContent = "▶ ทดสอบป๊อปอัพ"; }
+    else if (Notification.permission === "denied") { m.textContent = "⛔ ถูกปิดไว้ — ไปที่ การตั้งค่า iPhone > แจ้งเตือน > (ชื่อแอป) แล้วเปิดอนุญาต"; }
+    else if (!standalone) { m.textContent = "iPhone: ต้องเพิ่มแอปไปที่หน้าจอหลักก่อน (Safari > ปุ่มแชร์ > เพิ่มไปยังหน้าจอโฮม) แล้วเปิดจากไอคอนนั้น จึงจะกดเปิดได้"; }
+    else { m.textContent = "กดปุ่มแล้วเลือก อนุญาต"; }
+  }
   var wakeLock = null;
   function wakeOn() { try { return localStorage.getItem("pos-wake") === "on"; } catch (e) { return false; } }
   function requestWake() {
@@ -2940,6 +2965,17 @@
       if (w.checked) requestWake(); else if (wakeLock) { try { wakeLock.release(); } catch (e) {} wakeLock = null; }
     });
     requestWake();
+    refreshPopupMsg();
+    document.getElementById("popupEnableBtn").addEventListener("click", function () {
+      if (!popupSupported()) return;
+      if (Notification.permission === "granted") { showOrderPopup({ id: "test" + Date.now(), room: "ทดสอบ", total: 0, items: [{ name: "ป๊อปอัพทดสอบ", qty: 1 }] }); return; }
+      Notification.requestPermission().then(function () { refreshPopupMsg(); if (Notification.permission === "granted") showOrderPopup({ id: "test" + Date.now(), room: "ทดสอบ", total: 0, items: [{ name: "เปิดป๊อปอัพสำเร็จ", qty: 1 }] }); });
+    });
+    if (popupSupported()) {
+      navigator.serviceWorker.ready.then(function (r) { swReg = r; });
+      navigator.serviceWorker.addEventListener("message", function (e) { if (e.data && e.data.type === "open-orders") setTab("orders"); });
+      if (location.hash === "#orders") setTimeout(function () { setTab("orders"); }, 600);
+    }
     document.getElementById("notifyTestBtn").addEventListener("click", function () {
       var u = document.getElementById("notifyUrlInput").value.trim(), m = document.getElementById("notifyTestMsg");
       if (!/^https:\/\/script\.google\.com\//.test(u)) { m.style.color = "#C1543F"; m.textContent = "ใส่ลิงก์ที่ขึ้นต้นด้วย https://script.google.com/ ก่อน"; return; }
@@ -2961,6 +2997,7 @@
       if (ordersFirstLoadDone) {
         newlyArrived.forEach(function (order) {
           playSound("order");
+          showOrderPopup(order);
           if (navigator.vibrate) navigator.vibrate([250, 100, 250, 100, 250]);
           showAlertBanner("🛵 ออเดอร์ใหม่จากห้อง " + (order.room || "-") + " ยอด ฿" + formatMoney(order.total));
         });

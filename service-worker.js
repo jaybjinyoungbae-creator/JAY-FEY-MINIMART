@@ -1,4 +1,4 @@
-const CACHE_NAME = "pos-stock-v42";
+const CACHE_NAME = "pos-stock-v43";
 const FILES_TO_CACHE = ["./", "./index.html", "./manifest.json", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", (event) => {
@@ -39,6 +39,19 @@ self.addEventListener("fetch", (event) => {
         })
         .catch(() => cached);
       return cached || fetchPromise;
+    })
+  );
+});
+
+// แตะการแจ้งเตือน → เปิด/โฟกัสแอปร้าน แล้วไปแท็บออเดอร์
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
+      for (const c of list) {
+        if ("focus" in c) { c.postMessage({ type: "open-orders" }); return c.focus(); }
+      }
+      return self.clients.openWindow("./index.html#orders");
     })
   );
 });

@@ -466,6 +466,12 @@
       <div class="manual-label" style="margin-top:10px;">📲 ป๊อปอัพแจ้งเตือน (เด้งบนจอล็อกเหมือนแอปอื่น)</div>
       <button class="btn-outline" id="popupEnableBtn" type="button" style="width:auto;padding:8px 14px;font-size:13px;margin:4px 0;">🔔 เปิดป๊อปอัพแจ้งเตือนในเครื่องนี้</button>
       <div id="popupMsg" style="font-size:12px;color:#6B6585;line-height:1.5;margin-bottom:6px;"></div>
+      <div class="manual-label" style="margin-top:6px;">รูปแบบเสียงออเดอร์ใหม่</div>
+      <select id="soundStyleSel" class="field">
+        <option value="ring">กริ่งรัว (ดังสะดุดหู แนะนำ)</option>
+        <option value="siren">ไซเรนขึ้น-ลง (ดังมาก)</option>
+        <option value="bell">ดิงดอง (เสียงเดิม)</option>
+      </select>
       <button class="btn-outline" id="soundTestBtn" type="button" style="margin:6px 0 4px;width:auto;padding:8px 14px;font-size:13px;">▶ ทดสอบเสียงออเดอร์ใหม่</button>
       <div style="font-size:12px;color:#8B84A3;">เสียงดังได้เฉพาะตอนเปิดแอปค้างไว้บนหน้าจอ (แท็บอื่นก็ได้) ถ้าปิดแอปหรือล็อกจอ จะไม่มีเสียง ควรเปิดแอปทิ้งไว้ที่เคาน์เตอร์และเปิดเสียงเครื่องให้ดัง</div>
 
@@ -2232,14 +2238,41 @@
     osc.start(t0); osc.stop(t0 + dur + 0.05);
   }
   // kind: "order" = ออเดอร์ใหม่ (ติงต่อง 3 รอบ ดังชัด) · "low" = สต็อกใกล้หมด/เตือน · "info" = ข้อเสนอแนะใหม่ (เบาๆ)
+  function soundStyle() { try { return localStorage.getItem("pos-sound-style") || "ring"; } catch (e) { return "ring"; } }
   function playSound(kind, force) {
     if (!force && !soundOn()) return;
     try {
       var ctx = getAudioCtx(); if (!ctx) return;
       if (kind === "order") {
-        for (var i = 0; i < 3; i++) {
-          tone(ctx, 988, i * 0.9, 0.35, 0.5, "triangle");
-          tone(ctx, 784, i * 0.9 + 0.32, 0.5, 0.5, "triangle");
+        var style = soundStyle();
+        if (style === "bell") {
+          for (var i = 0; i < 3; i++) {
+            tone(ctx, 988, i * 0.9, 0.35, 0.5, "triangle");
+            tone(ctx, 784, i * 0.9 + 0.32, 0.5, 0.5, "triangle");
+          }
+        } else if (style === "siren") {
+          // ไซเรนขึ้น-ลง 3 รอบ
+          var osc = ctx.createOscillator(), g = ctx.createGain(), t0 = ctx.currentTime;
+          osc.type = "square";
+          for (var k = 0; k < 6; k++) {
+            osc.frequency.setValueAtTime(k % 2 === 0 ? 700 : 1300, t0 + k * 0.5);
+            osc.frequency.linearRampToValueAtTime(k % 2 === 0 ? 1300 : 700, t0 + k * 0.5 + 0.48);
+          }
+          g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.55, t0 + 0.05);
+          g.gain.setValueAtTime(0.55, t0 + 2.9); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 3.1);
+          osc.connect(g); g.connect(ctx.destination); osc.start(t0); osc.stop(t0 + 3.2);
+        } else {
+          // กริ่งรัว: เสียงกริ๊งๆๆ สลับถี่ ๆ แบบโทรศัพท์ 4 ชุด ดังและสะดุดหู
+          for (var b = 0; b < 4; b++) {
+            var o2 = ctx.createOscillator(), g2 = ctx.createGain(), s0 = ctx.currentTime + b * 0.85;
+            o2.type = "square";
+            for (var j = 0; j < 12; j++) o2.frequency.setValueAtTime(j % 2 === 0 ? 1568 : 2093, s0 + j * 0.045);
+            g2.gain.setValueAtTime(0.0001, s0);
+            g2.gain.exponentialRampToValueAtTime(0.6, s0 + 0.02);
+            g2.gain.setValueAtTime(0.6, s0 + 0.5);
+            g2.gain.exponentialRampToValueAtTime(0.0001, s0 + 0.56);
+            o2.connect(g2); g2.connect(ctx.destination); o2.start(s0); o2.stop(s0 + 0.6);
+          }
         }
       } else if (kind === "info") {
         tone(ctx, 660, 0, 0.18, 0.3); tone(ctx, 880, 0.2, 0.3, 0.3);
@@ -2671,6 +2704,9 @@
     on.checked = soundOn(); rp.checked = repeatOn();
     on.addEventListener("change", function () { try { localStorage.setItem("pos-sound", on.checked ? "on" : "off"); } catch (e) {} if (on.checked) playSound("order", true); });
     rp.addEventListener("change", function () { try { localStorage.setItem("pos-sound-repeat", rp.checked ? "on" : "off"); } catch (e) {} });
+    var ss = document.getElementById("soundStyleSel");
+    ss.value = soundStyle();
+    ss.addEventListener("change", function () { try { localStorage.setItem("pos-sound-style", ss.value); } catch (e) {} playSound("order", true); });
     document.getElementById("soundTestBtn").addEventListener("click", function () { playSound("order", true); });
   })();
   Array.prototype.forEach.call(document.querySelectorAll("[data-dmode]"), function (b) {

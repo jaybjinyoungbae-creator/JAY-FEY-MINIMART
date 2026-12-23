@@ -116,7 +116,7 @@
   .scanner-overlay.hidden { display: none; }
   .scanner-topbar { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; color: #FAF9FC; }
   .scanner-close { background: rgba(255,255,255,0.15); color: #FAF9FC; border-radius: 8px; padding: 6px 12px; font-size: 14px; }
-  video#scanVideo { flex: 1; width: 100%; object-fit: cover; background: #000; }
+  video#scanVideo { flex: 1; width: 100%; min-height: 0; object-fit: cover; background: #000; }
   .scanner-bottom { background: #FFFFFF; padding: 14px 16px 20px; border-radius: 16px 16px 0 0; }
   .scan-status { font-size: 13px; color: #8B84A3; margin-top: 4px; text-align: center; }
   .scan-error { font-size: 14px; color: #C1543F; margin-top: 4px; }
@@ -545,7 +545,14 @@
     <div>สแกนบาร์โค้ด</div>
     <button class="scanner-close" id="scannerCloseBtn">ปิด ✕</button>
   </div>
-  <video id="scanVideo" muted playsinline autoplay></video>
+  <div style="position:relative;flex:1;display:flex;min-height:0;">
+    <video id="scanVideo" muted playsinline autoplay></video>
+    <div style="position:absolute;left:50%;top:50%;width:78%;height:34%;transform:translate(-50%,-50%);border:3px solid rgba(255,255,255,.85);border-radius:14px;box-shadow:0 0 0 9999px rgba(0,0,0,.28);pointer-events:none;"></div>
+    <div style="position:absolute;right:12px;bottom:12px;display:flex;flex-direction:column;gap:8px;">
+      <button id="torchBtn" class="hidden" type="button" style="width:52px;height:52px;border-radius:50%;border:0;background:rgba(255,255,255,.9);font-size:24px;">🔦</button>
+      <button id="zoomBtn" class="hidden" type="button" style="width:52px;height:52px;border-radius:50%;border:0;background:rgba(255,255,255,.9);font-size:15px;font-weight:700;">1x</button>
+    </div>
+  </div>
   <div class="scanner-bottom">
     <div id="scanToastArea"></div>
     <div class="scan-status hidden" id="scanStarting">กำลังเปิดกล้อง...</div>
@@ -757,10 +764,28 @@
     <div id="doneMethodNote" style="font-size:12px;color:#8B84A3;margin-bottom:12px;"></div>
     <div class="section-title" style="text-align:center;">📷 ถ่ายรูปตอนส่งของ (ไม่บังคับ)</div>
     <div style="font-size:12px; color:#8B84A3; text-align:center; margin-bottom:10px;">รูปนี้จะไปโชว์ในหน้าติดตามออเดอร์ของลูกค้า เป็นหลักฐานว่าส่งถึงแล้ว</div>
-    <input type="file" accept="image/*" capture="environment" id="deliveryPhotoInput" class="field" style="padding:8px;" />
+    <input type="file" accept="image/*" id="deliveryPhotoInput" class="field" style="padding:8px;" />
     <div id="deliveryPhotoPreview" style="margin-top:8px;"></div>
     <button class="btn-primary" id="confirmDeliveredBtn" style="width:100%; margin-top:12px; background:#3F8F6C;">✓ ยืนยันว่าส่งเสร็จแล้ว</button>
     <button class="btn-outline" id="cancelDeliveryPhotoBtn" style="width:100%; margin-top:8px;">ยกเลิก</button>
+  </div>
+</div>
+
+<!-- แก้วิธีจ่าย/เพิ่มรูป ของออเดอร์ที่จบงานแล้ว -->
+<div class="qr-overlay hidden" id="doneEditOverlay">
+  <div class="qr-card" style="text-align:left;max-width:400px;">
+    <div class="section-title" id="doneEditTitle" style="text-align:center;">แก้ไขออเดอร์ที่ส่งเสร็จแล้ว</div>
+    <div class="manual-label">ลูกค้าจ่ายจริงด้วยวิธีไหน</div>
+    <div style="display:flex;gap:8px;margin:6px 0 4px;">
+      <button type="button" id="deCashBtn" style="flex:1;padding:12px 6px;border-radius:10px;border:1px solid #E6E1F2;font-size:15px;">💵 เงินสด</button>
+      <button type="button" id="dePpBtn" style="flex:1;padding:12px 6px;border-radius:10px;border:1px solid #E6E1F2;font-size:15px;">📱 โอน/พร้อมเพย์</button>
+    </div>
+    <div id="deNote" style="font-size:12px;color:#8B84A3;margin-bottom:10px;"></div>
+    <div class="manual-label">รูปสลิป/รูปตอนส่งของ (เพิ่มหรือเปลี่ยนทีหลังได้)</div>
+    <input type="file" accept="image/*" id="dePhotoInput" class="field" style="padding:8px;" />
+    <div id="dePhotoPreview" style="margin-top:6px;"></div>
+    <button class="btn-primary" id="deSaveBtn" style="width:100%;margin-top:12px;">บันทึก</button>
+    <button class="btn-outline" id="deCloseBtn" style="width:100%;margin-top:8px;">ปิด</button>
   </div>
 </div>
 
@@ -2453,34 +2478,81 @@
     if (codeReader) { try { codeReader.reset(); } catch (e) {} }
   }
 
+  function scanTrack() {
+    var v = document.getElementById("scanVideo");
+    return v && v.srcObject && v.srcObject.getVideoTracks ? v.srcObject.getVideoTracks()[0] : null;
+  }
+  var torchOn = false, zoomLevel = 1;
+  function setupScanControls() {
+    var tr = scanTrack(), caps = {};
+    try { caps = (tr && tr.getCapabilities && tr.getCapabilities()) || {}; } catch (e) {}
+    var torchBtn = document.getElementById("torchBtn"), zoomBtn = document.getElementById("zoomBtn");
+    torchOn = false; zoomLevel = 1; torchBtn.style.background = "rgba(255,255,255,.9)"; zoomBtn.textContent = "1x";
+    torchBtn.classList.toggle("hidden", !caps.torch);
+    zoomBtn.classList.toggle("hidden", !(caps.zoom && caps.zoom.max >= 2));
+    try { if (caps.focusMode && caps.focusMode.indexOf("continuous") >= 0) tr.applyConstraints({ advanced: [{ focusMode: "continuous" }] }); } catch (e) {}
+  }
+  document.getElementById("torchBtn").addEventListener("click", function () {
+    var tr = scanTrack(); if (!tr) return;
+    torchOn = !torchOn;
+    tr.applyConstraints({ advanced: [{ torch: torchOn }] }).then(function () {
+      document.getElementById("torchBtn").style.background = torchOn ? "#FFD84D" : "rgba(255,255,255,.9)";
+    }, function () { torchOn = false; });
+  });
+  document.getElementById("zoomBtn").addEventListener("click", function () {
+    var tr = scanTrack(); if (!tr) return;
+    var caps = {}; try { caps = tr.getCapabilities(); } catch (e) {}
+    var max = (caps.zoom && caps.zoom.max) || 1;
+    zoomLevel = zoomLevel === 1 ? Math.min(2, max) : (zoomLevel === 2 ? Math.min(3, max) : 1);
+    tr.applyConstraints({ advanced: [{ zoom: zoomLevel }] }).then(function () {
+      document.getElementById("zoomBtn").textContent = zoomLevel + "x";
+    }, function () {});
+  });
+
   function startScanner() {
     showScanStatus("starting");
     if (typeof ZXing === "undefined") {
       showScanStatus("denied");
-      document.getElementById("scanDenied").textContent = "โหลดไลบรารีสแกนไม่สำเร็จ ตรวจสอบอินเทอร์เน็ตแล้วลองรีเฟรชหน้านี้";
+      document.getElementById("scanDenied").textContent = "โหลดไลบรารีสแกนไม่สำเร็จ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่";
       return;
     }
-    if (!codeReader) codeReader = new ZXing.BrowserMultiFormatReader();
+    if (!codeReader) {
+      // จำกัดชนิดบาร์โค้ดที่หา → อ่านไวและแม่นขึ้น (ไม่เปิด TRY_HARDER เพราะทดสอบแล้วทำให้อ่านวิดีโอสดไม่ติด)
+      var hints = new Map();
+      hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [
+        ZXing.BarcodeFormat.EAN_13, ZXing.BarcodeFormat.EAN_8, ZXing.BarcodeFormat.UPC_A, ZXing.BarcodeFormat.UPC_E,
+        ZXing.BarcodeFormat.CODE_128, ZXing.BarcodeFormat.CODE_39, ZXing.BarcodeFormat.ITF, ZXing.BarcodeFormat.QR_CODE
+      ]);
+      codeReader = new ZXing.BrowserMultiFormatReader(hints, 200);
+    }
     scanning = true;
-    codeReader.listVideoInputDevices().then(function (devices) {
-      var deviceId = undefined;
-      if (devices && devices.length > 0) {
-        var back = devices.find(function (d) { return /back|rear|environment/i.test(d.label); });
-        deviceId = back ? back.deviceId : devices[devices.length - 1].deviceId;
-      }
-      showScanStatus("scanning");
-      codeReader.decodeFromVideoDevice(deviceId, "scanVideo", function (result) {
-        if (!scanning || !result) return;
-        var code = result.getText();
-        var now = Date.now();
-        if (code === lastScanCode && now - lastScanTime < 2000) return; // debounce duplicate reads
-        lastScanCode = code;
-        lastScanTime = now;
-        handleScanned(code);
+    var onResult = function (result) {
+      if (!scanning || !result) return;
+      var code = result.getText();
+      var now = Date.now();
+      if (code === lastScanCode && now - lastScanTime < 2000) return; // debounce duplicate reads
+      lastScanCode = code;
+      lastScanTime = now;
+      handleScanned(code);
+    };
+    // ใช้ facingMode แทนการเลือกกล้องตามชื่อ: iPhone ที่มีหลายเลนส์จะได้กล้องหลักตัวกว้าง (ไม่ใช่เลนส์ซูมออก/มาโคร) + ขอความละเอียดสูง
+    var tryConstraints = [
+      { video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false },
+      { video: { facingMode: "environment" }, audio: false },
+      { video: true, audio: false }
+    ];
+    var attempt = function (i) {
+      if (!scanning) return;
+      codeReader.decodeFromConstraints(tryConstraints[i], "scanVideo", onResult).then(function () {
+        showScanStatus("scanning");
+        setTimeout(setupScanControls, 700);
+      }).catch(function (err) {
+        var name = err && err.name;
+        if (i + 1 < tryConstraints.length && name !== "NotAllowedError" && name !== "SecurityError") attempt(i + 1);
+        else showScanStatus("denied");
       });
-    }).catch(function () {
-      showScanStatus("denied");
-    });
+    };
+    attempt(0);
   }
 
   // เครื่องยิงบาร์โค้ดคือ "คีย์บอร์ด": ถ้าไอแพดตั้งแป้นเป็นภาษาไทย เลข 0-9 จะกลายเป็น ๅ / - ภ ถ ุ ึ ค ต จ
@@ -3171,6 +3243,7 @@
         '<div class="order-meta">📞 ' + escapeHtmlIdx(order.phone) + ' • ' + timeStr + '</div>' +
         '<div class="order-items">' + escapeHtmlIdx(itemsText) + '</div>' +
         '<div class="order-meta">ยอดรวม <b style="color:#241F33;">฿' + formatMoney(order.total) + '</b> • ' + payText + ' (' + payStatusText + ')</div>' +
+        (order.status === "done" ? '<div class="order-meta">รับเงินจริง: <b style="color:#241F33;">' + (order.paidMethod === "promptpay" ? "📱 โอน/พร้อมเพย์" : "💵 เงินสด") + '</b>' + (order.deliveryPhoto ? ' • 📷 มีรูปแนบ' : '') + '</div>' : '') +
         (order.slipImage ? '<img class="slip-thumb" data-full="' + order.slipImage + '" src="' + order.slipImage + '" style="width:70px; height:70px; object-fit:cover; border-radius:8px; margin-top:6px; border:1px solid #E6E1F2; cursor:pointer;" />' : '') +
         '<div class="order-actions"></div>';
       card.innerHTML = html;
@@ -3205,6 +3278,15 @@
         actions.appendChild(b3);
       }
 
+      if (order.status === "done") {
+        var editBtn = document.createElement("button");
+        editBtn.className = "btn-order-primary";
+        editBtn.style.background = "#EDEAFB"; editBtn.style.color = "#4b3fc0";
+        editBtn.textContent = "✏️ แก้วิธีจ่าย / เพิ่มรูป";
+        editBtn.addEventListener("click", function () { openDoneEdit(order); });
+        actions.appendChild(editBtn);
+      }
+
       if (order.status !== "done" && order.status !== "cancelled") {
         var cancelBtn = document.createElement("button");
         cancelBtn.className = "btn-order-cancel";
@@ -3235,6 +3317,63 @@
     });
   }
 
+  /* ---------------- แก้วิธีจ่าย/รูป หลังจบงานออเดอร์ ---------------- */
+  var doneEditOrder = null, doneEditMethod = "cash", doneEditPhoto = null;
+  function setDoneEditMethod(m) {
+    doneEditMethod = m;
+    var c = document.getElementById("deCashBtn"), t = document.getElementById("dePpBtn");
+    c.style.background = m === "cash" ? "#6C5CE0" : "#fff"; c.style.color = m === "cash" ? "#fff" : "#6B6585";
+    t.style.background = m === "promptpay" ? "#6C5CE0" : "#fff"; t.style.color = m === "promptpay" ? "#fff" : "#6B6585";
+    document.getElementById("deNote").textContent = m === "cash"
+      ? "นับเป็นเงินสด — เข้าเงินในเก๊ะ" : "นับเป็นโอน/พร้อมเพย์ — ไม่เข้าเงินในเก๊ะ";
+  }
+  function findSaleForOrder(order) {
+    var byId = state.sales.find(function (x) { return x.orderId === order.id; });
+    if (byId) return byId;
+    // ออเดอร์เก่าที่ยังไม่ผูกรหัส: หาบิลที่ชื่อห้อง+ยอดตรงกัน เอาที่ใกล้เวลาออเดอร์ที่สุด
+    var note = "ออเดอร์ออนไลน์ - ห้อง " + order.room, base = order.createdAt || 0;
+    var list = state.sales.filter(function (x) { return x.note === note && Math.abs((x.total || 0) - (order.total || 0)) < 0.005 && !x.orderId; });
+    list.sort(function (a, b) { return Math.abs(a.ts - base) - Math.abs(b.ts - base); });
+    return list[0] || null;
+  }
+  function openDoneEdit(order) {
+    doneEditOrder = order; doneEditPhoto = null;
+    document.getElementById("doneEditTitle").textContent = "ห้อง " + order.room + " · ฿" + formatMoney(order.total);
+    document.getElementById("dePhotoInput").value = "";
+    document.getElementById("dePhotoPreview").innerHTML = order.deliveryPhoto ? '<img src="' + order.deliveryPhoto + '" style="width:100%;border-radius:8px;border:1px solid #E6E1F2;" /><div style="font-size:12px;color:#8B84A3;">รูปปัจจุบัน (เลือกรูปใหม่เพื่อเปลี่ยน)</div>' : "";
+    setDoneEditMethod(order.paidMethod === "promptpay" ? "promptpay" : "cash");
+    document.getElementById("doneEditOverlay").classList.remove("hidden");
+  }
+  document.getElementById("deCashBtn").addEventListener("click", function () { setDoneEditMethod("cash"); });
+  document.getElementById("dePpBtn").addEventListener("click", function () { setDoneEditMethod("promptpay"); });
+  document.getElementById("deCloseBtn").addEventListener("click", function () { document.getElementById("doneEditOverlay").classList.add("hidden"); doneEditOrder = null; });
+  document.getElementById("dePhotoInput").addEventListener("change", function (e) {
+    var file = e.target.files[0], area = document.getElementById("dePhotoPreview");
+    if (!file) { doneEditPhoto = null; return; }
+    area.innerHTML = '<div style="font-size:12px;color:#8B84A3;">กำลังบีบอัดรูป...</div>';
+    compressImageFile(file, function (dataUrl) {
+      doneEditPhoto = dataUrl;
+      area.innerHTML = '<img src="' + dataUrl + '" style="width:100%;border-radius:8px;border:1px solid #E6E1F2;" />';
+    });
+  });
+  document.getElementById("deSaveBtn").addEventListener("click", function () {
+    var order = doneEditOrder;
+    if (!order) return;
+    var sale = findSaleForOrder(order);
+    if (sale) {
+      sale.method = doneEditMethod; sale.orderId = order.id;
+      syncRecord("sales", sale);
+    }
+    var upd = { paidMethod: doneEditMethod };
+    if (doneEditMethod === "promptpay") upd.paymentStatus = "paid";
+    if (doneEditPhoto) upd.deliveryPhoto = doneEditPhoto;
+    db.collection("orders").doc(order.id).update(upd).catch(function (err) { console.error("แก้ออเดอร์ล้มเหลว:", err); });
+    saveState(); renderAll(); updateChangeDisplay();
+    document.getElementById("doneEditOverlay").classList.add("hidden");
+    doneEditOrder = null;
+    showAlertBanner(sale ? "แก้ไขแล้ว (ปรับยอดในสรุป/เก๊ะให้แล้ว)" : "แก้ไขออเดอร์แล้ว (ไม่พบบิลขายที่ตรงกัน ตรวจในสรุปอีกครั้ง)", "ok");
+  });
+
   var doneMethod = "cash";
   function setDoneMethod(m) {
     doneMethod = m;
@@ -3259,7 +3398,7 @@
     var totalCost = items.reduce(function (sum, it) { return sum + it.cost * it.qty; }, 0);
     addSale({
       id: uid(), ts: ts, items: items, total: order.total, cost: totalCost,
-      profit: order.total - totalCost, method: method,
+      profit: order.total - totalCost, method: method, orderId: order.id,
       note: "ออเดอร์ออนไลน์ - ห้อง " + order.room
     });
     addHistory({

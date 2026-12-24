@@ -435,6 +435,9 @@
       <div class="manual-label">📢 ประกาศบนหน้าสั่งของลูกค้า (เช่น เวลาส่ง ค่าส่ง ขั้นต่ำ — เว้นว่างถ้าไม่ต้องการ)</div>
       <textarea id="announceInput" class="field" rows="3" maxlength="300" placeholder="ภาษาไทย เช่น ส่งถึงห้อง 18:00–22:00 ค่าส่งฟรีเมื่อซื้อครบ 100 บาท"></textarea>
       <textarea id="announceEnInput" class="field" rows="3" maxlength="300" placeholder="English (optional) e.g. Delivery 6–10 PM. Free delivery over ฿100."></textarea>
+      <div class="manual-label">🔒 ข้อความเพิ่มเติมตอนปิดร้าน (ขึ้นใต้แถบ "ร้านปิดรับออเดอร์" บนหน้าสั่งของ เช่น ขออภัย ร้านเปิด-ปิดไม่เป็นเวลา)</div>
+      <textarea id="closedMsgInput" class="field" rows="2" maxlength="200" placeholder="ภาษาไทย เช่น ร้านเปิด-ปิดไม่เป็นเวลา วันไหนปิดต้องขออภัยจริงๆ ครับ 🙏"></textarea>
+      <textarea id="closedMsgEnInput" class="field" rows="2" maxlength="200" placeholder="English (optional) e.g. Our hours are flexible. Sorry for any inconvenience 🙏"></textarea>
       <div class="manual-label">💬 ลิงก์แอดไลน์ OA ของร้าน (แสดงปุ่ม "แอดไลน์ สอบถาม" บนหน้าสั่งของ — ใส่ลิงก์ เช่น https://lin.ee/xxxx หรือ LINE ID เช่น @jayfey เว้นว่างถ้าไม่ต้องการ)</div>
       <input id="lineUrlInput" class="field" placeholder="https://lin.ee/xxxxxxx หรือ @lineid" />
       <div class="manual-label">📧 ลิงก์ส่งอีเมลแจ้งเมื่อมีออเดอร์ใหม่ (จาก Google Apps Script — เว้นว่างถ้าไม่ใช้)</div>
@@ -893,7 +896,7 @@
     if (soon > 0) showAlertBanner("มีสินค้าจะหมดอายุภายใน 7 วัน " + soon + " รายการ");
   }
 
-  var state = { shopName: "ร้านชำของฉัน", products: [], history: [], sales: [], expenses: [], drawer: [], promptpayId: "0930145537", lineUrl: "", notifyUrl: "", merchantName: "นราวิชญ์ ศรีจันทร์กาศ", hiddenCategories: ["สุรา"], qrMode: "kshop", shopOpen: true, announcement: "", announcementEn: "" };
+  var state = { shopName: "ร้านชำของฉัน", products: [], history: [], sales: [], expenses: [], drawer: [], promptpayId: "0930145537", lineUrl: "", notifyUrl: "", closedMsg: "", closedMsgEn: "", merchantName: "นราวิชญ์ ศรีจันทร์กาศ", hiddenCategories: ["สุรา"], qrMode: "kshop", shopOpen: true, announcement: "", announcementEn: "" };
   var tab = "sell";
   var activeAdjust = null; // { id, type }  (Products tab)
   var cart = []; // { productId, name, unit, price, cost, qty, stockQty }
@@ -933,6 +936,8 @@
         if (data.qrMode) state.qrMode = data.qrMode;
         if (data.lineUrl) state.lineUrl = data.lineUrl;
         if (data.notifyUrl) state.notifyUrl = data.notifyUrl;
+        if (data.closedMsg) state.closedMsg = data.closedMsg;
+        if (data.closedMsgEn) state.closedMsgEn = data.closedMsgEn;
         if (Array.isArray(data.hiddenCategories)) state.hiddenCategories = data.hiddenCategories;
       }
     } catch (e) {}
@@ -2862,6 +2867,8 @@
     state.announcementEn = document.getElementById("announceEnInput").value.trim();
     state.lineUrl = document.getElementById("lineUrlInput").value.trim();
     state.notifyUrl = document.getElementById("notifyUrlInput").value.trim();
+    state.closedMsg = document.getElementById("closedMsgInput").value.trim();
+    state.closedMsgEn = document.getElementById("closedMsgEnInput").value.trim();
     saveState();
     syncShopSettings();
     document.getElementById("paySettingsForm").classList.add("hidden");
@@ -3084,7 +3091,9 @@
       announcement: state.announcement || "",
       announcementEn: state.announcementEn || "",
       lineUrl: state.lineUrl || "",
-      notifyUrl: state.notifyUrl || ""
+      notifyUrl: state.notifyUrl || "",
+      closedMsg: state.closedMsg || "",
+      closedMsgEn: state.closedMsgEn || ""
     }).catch(function (err) {
       console.error("sync ตั้งค่าร้านล้มเหลว:", err);
     });
@@ -3606,11 +3615,16 @@
       if (d.announcementEn !== undefined) state.announcementEn = d.announcementEn;
       if (d.lineUrl !== undefined) state.lineUrl = d.lineUrl;
       if (d.notifyUrl !== undefined) state.notifyUrl = d.notifyUrl;
+      if (d.closedMsg !== undefined) state.closedMsg = d.closedMsg;
+      if (d.closedMsgEn !== undefined) state.closedMsgEn = d.closedMsgEn;
       renderShopOpenToggle();
       var an = document.getElementById("announceInput"), ae = document.getElementById("announceEnInput");
       if (an && document.activeElement !== an) an.value = state.announcement || "";
       if (ae && document.activeElement !== ae) ae.value = state.announcementEn || "";
       var lu = document.getElementById("lineUrlInput"); if (lu && document.activeElement !== lu) lu.value = state.lineUrl || "";
+      var cm = document.getElementById("closedMsgInput"), cme = document.getElementById("closedMsgEnInput");
+      if (cm && document.activeElement !== cm) cm.value = state.closedMsg || "";
+      if (cme && document.activeElement !== cme) cme.value = state.closedMsgEn || "";
       var nu = document.getElementById("notifyUrlInput"); if (nu && document.activeElement !== nu) nu.value = state.notifyUrl || "";
       renderHiddenCatChips();
       var nameInput = document.getElementById("shopNameInput");

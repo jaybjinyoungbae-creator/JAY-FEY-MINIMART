@@ -140,7 +140,7 @@
 <div class="content">
   <a id="lineBtn" class="hidden" href="#" target="_blank" rel="noopener" style="display:block;background:#06C755;color:#fff;border-radius:12px;padding:13px 14px;margin-bottom:10px;font-size:16px;font-weight:700;text-decoration:none;text-align:center;line-height:1.4;">💬 แอดไลน์ สอบถามร้าน<br><span style="font-size:13px;font-weight:500;">Add us on LINE for questions</span></a>
   <a id="lastOrderLink" class="hidden" href="#" style="display:block;background:#EDEAFB;color:#4b3fc0;border-radius:12px;padding:12px 14px;margin-bottom:10px;font-size:15px;font-weight:600;text-decoration:none;text-align:center;">📦 ดูสถานะออเดอร์ล่าสุดของฉัน / My latest order</a>
-  <div id="closedBanner" class="hidden" style="background:#FDE8E4;color:#9B2C1D;border-radius:12px;padding:12px 14px;margin-bottom:10px;font-size:15px;font-weight:600;line-height:1.5;">🔒 ร้านปิดรับออเดอร์ชั่วคราว ตอนนี้ยังสั่งของไม่ได้<br>Orders are temporarily closed. Please check back later.</div>
+  <div id="closedBanner" class="hidden" style="background:#FDE8E4;color:#9B2C1D;border-radius:12px;padding:12px 14px;margin-bottom:10px;font-size:15px;font-weight:600;line-height:1.5;">🔒 ร้านปิดรับออเดอร์ชั่วคราว ตอนนี้ยังสั่งของไม่ได้<br>Orders are temporarily closed. Please check back later.<div id="closedExtra" style="display:none;margin-top:8px;padding-top:8px;border-top:1px solid #F3C6BD;font-weight:500;white-space:pre-line;"></div></div>
   <div id="announceBox" class="hidden" style="background:#EEF0FF;color:#3b2f8f;border-radius:12px;padding:12px 14px;margin-bottom:10px;font-size:15px;line-height:1.55;white-space:pre-wrap;word-break:break-word;"></div>
   <div id="connStatus" class="status-banner" style="background:#333; color:#ccc;">🔄 กำลังโหลดสินค้า... / Loading products...</div>
 
@@ -337,6 +337,9 @@
     }
     shopClosed = shopSettings.shopOpen === false;
     document.getElementById("closedBanner").classList.toggle("hidden", !shopClosed);
+    var cmsg = [shopSettings.closedMsg, shopSettings.closedMsgEn].filter(function (x) { return x && String(x).trim(); }).join("\n");
+    var cEl = document.getElementById("closedExtra");
+    cEl.textContent = cmsg; cEl.style.display = cmsg ? "block" : "none";
     var ann = [shopSettings.announcement, shopSettings.announcementEn].filter(function (x) { return x && String(x).trim(); }).join("\n");
     var annEl = document.getElementById("announceBox");
     annEl.textContent = ann ? "📢 " + ann : "";
